@@ -158,9 +158,6 @@ public class MossKillerScript extends Script {
                     init();
                 }
 
-                if (plugin.startedFromScheduler) {prepareSchedulerStart();
-                    plugin.startedFromScheduler = false;}
-
                 if (plugin.preparingForShutdown) {prepareSoftStop();}
 
                 Microbot.log(String.valueOf(state));
@@ -315,7 +312,6 @@ public class MossKillerScript extends Script {
         stopBreakHandlerPlugin();
         stopAutologin();
         sleep(1000);
-        plugin.reportFinished("lacking teleports or consumables or have reached desired combat skill level)", false);
         Microbot.log("calling script shutdown");
         shutdown();
     }
@@ -380,7 +376,7 @@ public class MossKillerScript extends Script {
     }
 
     /**
-     * Stops the BreakHandlerPlugin if it's currently active.
+     * Stops the Autologin Plugin if it's currently active.
      *
      * @return true if the plugin was successfully stopped, false if it was not found or not active.
      */
@@ -717,7 +713,6 @@ public class MossKillerScript extends Script {
         if (Rs2Walker.getDistanceBetween(playerLocation, MOSS_GIANT_SPOT) > 10) {
                         if (bossMode) {
                             BreakHandlerScript.setLockState(true);
-                            plugin.lockCondition.lock();
                             if (Rs2Inventory.contains(MOSSY_KEY)) {
                                 if (eatAt(70)) {
                                     sleep(1900,2200);
@@ -895,7 +890,6 @@ public class MossKillerScript extends Script {
 
     public void walkToVarrockWestBank(){
         BreakHandlerScript.setLockState(false);
-        plugin.lockCondition.unlock();
         WorldPoint playerLocation = Rs2Player.getWorldLocation();
         toggleRunEnergy();
         if(!bossMode && Rs2Inventory.containsAll(new int[]{AIR_RUNE, FIRE_RUNE, LAW_RUNE, FOOD})){

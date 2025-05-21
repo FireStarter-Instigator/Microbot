@@ -62,7 +62,6 @@ public abstract class Script extends Global implements IScript {
             initialPlayerLocation = null;
             Microbot.pauseAllScripts = false;
             Rs2Walker.disableTeleports = false;
-            Microbot.getSpecialAttackConfigs().reset();
             Rs2Walker.setTarget(null);
         }
         if (scheduledFuture != null && !scheduledFuture.isDone()) {

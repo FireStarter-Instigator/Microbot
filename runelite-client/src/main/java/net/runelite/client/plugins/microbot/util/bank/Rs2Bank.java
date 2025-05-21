@@ -7,9 +7,6 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.ComponentID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.plugins.bank.BankPlugin;
-import net.runelite.client.plugins.loottracker.LootTrackerItem;
-import net.runelite.client.plugins.loottracker.LootTrackerRecord;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.shortestpath.ShortestPathPlugin;
 import net.runelite.client.plugins.microbot.shortestpath.Transport;
@@ -1855,37 +1852,6 @@ public class Rs2Bank {
 
         boolean hasWithdrawAsNote = Rs2Bank.setWithdrawAsNote();
         if (!hasWithdrawAsNote) return false;
-        for (LootTrackerRecord lootTrackerRecord : Microbot.getAggregateLootRecords()) {
-            if (!lootTrackerRecord.getTitle().equalsIgnoreCase(npcName)) continue;
-            for (LootTrackerItem lootTrackerItem : lootTrackerRecord.getItems()) {
-                if (itemsToNotSell.stream().anyMatch(x -> x.trim().equalsIgnoreCase(lootTrackerItem.getName())))
-                    continue;
-                int itemId = lootTrackerItem.getId();
-                ItemComposition itemComposition = Microbot.getClientThread().runOnClientThreadOptional(() ->
-                        Microbot.getClient().getItemDefinition(lootTrackerItem.getId())).orElse(null);
-                if (itemComposition == null) return false;
-                if (Arrays.stream(itemComposition.getInventoryActions()).anyMatch(x -> x != null && x.equalsIgnoreCase("eat")))
-                    continue;
-                final boolean isNoted = itemComposition.getNote() == 799;
-                if (!itemComposition.isTradeable() && !isNoted) continue;
-
-                if (isNoted) {
-                    final int unnotedItemId = lootTrackerItem.getId() - 1; //get the unnoted id of the item
-                    itemComposition = Microbot.getClientThread().runOnClientThreadOptional(() ->
-                            Microbot.getClient().getItemDefinition(unnotedItemId)).orElse(null);
-                    if (itemComposition == null) {
-                        return false;
-                    }
-                    if (!itemComposition.isTradeable()) continue;
-                    itemId = unnotedItemId;
-                }
-
-                boolean didWithdraw = Rs2Bank.withdrawAll(itemId);
-                if (didWithdraw) {
-                    itemFound = true;
-                }
-            }
-        }
         Rs2Bank.closeBank();
         return itemFound;
     }
@@ -2315,7 +2281,7 @@ public class Rs2Bank {
     }
 
     private static boolean isBankPluginEnabled() {
-        return Microbot.isPluginEnabled(BankPlugin.class);
+        return false;
     }
     
     private static boolean hasKeyboardBankPinEnabled() {

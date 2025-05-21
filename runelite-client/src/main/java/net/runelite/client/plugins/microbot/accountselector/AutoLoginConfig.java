@@ -41,4 +41,41 @@ public interface AutoLoginConfig extends Config {
             section = generalSection
     )
     default boolean useRandomWorld() { return true; }
+
+    @ConfigItem(
+            keyName = "account1Username",
+            name = "Account 1 Username",
+            description = "Primary account username"
+    )
+    default String account1Username() {
+        return "";
+    }
+
+    @ConfigItem(
+            keyName = "account1Password",
+            name = "Account 1 Password",
+            description = "Primary account password"
+    )
+    default String account1Password() {
+        return "";
+    }
+
+    @ConfigItem(
+            keyName = "account2Username",
+            name = "Account 2 Username",
+            description = "Secondary account username"
+    )
+    default String account2Username() {
+        return "";
+    }
+
+    @ConfigItem(
+            keyName = "account2Password",
+            name = "Account 2 Password",
+            description = "Secondary account password"
+    )
+    default String account2Password() {
+        return "";
+    }
+
 }

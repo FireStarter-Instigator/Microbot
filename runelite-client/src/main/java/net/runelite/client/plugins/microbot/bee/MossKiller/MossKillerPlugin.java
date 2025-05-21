@@ -15,10 +15,6 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.PluginInstantiationException;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.bee.MossKiller.Enums.CombatMode;
-import net.runelite.client.plugins.microbot.pluginscheduler.api.SchedulablePlugin;
-import net.runelite.client.plugins.microbot.pluginscheduler.condition.logical.LockCondition;
-import net.runelite.client.plugins.microbot.pluginscheduler.condition.logical.LogicalCondition;
-import net.runelite.client.plugins.microbot.pluginscheduler.event.PluginScheduleEntrySoftStopEvent;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
@@ -32,6 +28,7 @@ import java.util.List;
 import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import static net.runelite.api.EquipmentInventorySlot.WEAPON;
@@ -47,7 +44,7 @@ import static net.runelite.api.ItemID.RUNE_SCIMITAR;
         enabledByDefault = false
 )
 @Slf4j
-public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
+public class MossKillerPlugin extends Plugin {
     @Inject
     private MossKillerConfig config;
 
@@ -58,6 +55,7 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
 
     @Inject
     private Client client;
+    private ScheduledFuture<?> mainScheduledFuture;
     @Inject
     private OverlayManager overlayManager;
     @Inject
@@ -112,6 +110,8 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
     private boolean superNullTarget = false;
 
     private boolean isJammed;
+    @Getter
+    private boolean superJammed;
 
     private boolean hitsplatIsTheirs = false;
 
@@ -169,8 +169,6 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
         dead = true;
     }
 
-    public LockCondition lockCondition = new LockCondition("doing bryoboss");
-
     @Subscribe
     public void onConfigChanged(final ConfigChanged event) {
 
@@ -183,6 +181,35 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
             toggleOverlay(hideOverlay);
         }
 
+    }
+
+    public void updateTargetByName() {
+        if (currentTarget == null || currentTarget.getPlayer() == null) return;
+
+        String name = currentTarget.getName();
+
+        // Use Rs2Player.getPlayers with a predicate to match the name
+        Optional<Rs2PlayerModel> updatedTarget = Rs2Player.getPlayers(
+                p -> p.getName() != null && p.getName().equals(name)
+        ).findFirst();
+
+        if (updatedTarget.isPresent()) {
+            currentTarget = updatedTarget.get();
+            Microbot.log("Refreshed target reference for: " + name);
+        } else {
+            Microbot.log("Target " + name + " not found in current player list.");
+        }
+    }
+
+
+    @Subscribe
+    public void onGameStateChanged(GameStateChanged event) {
+        if (event.getGameState() == GameState.LOGGED_IN && config.wildySafer()) {
+            if (mainScheduledFuture == null || mainScheduledFuture.isCancelled() || mainScheduledFuture.isDone()) {
+                Microbot.log("GameState is LOGGED_IN and script was idle. Restarting run loop...");
+                wildySaferScript.run(config); // Or call your safe wrapper to resume the script
+            }
+        }
     }
 
     @Subscribe
@@ -370,6 +397,9 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
                 superNullTarget = false;
             }
 
+        }
+
+        if (config.wildy() || config.wildySafer()) {
             if (!Rs2Player.isMoving()) {
                 tickCount++;
 
@@ -377,9 +407,14 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
                     isJammed = true;
                 }
 
+                if (tickCount >= 500) {
+                    superJammed = true;
+                }
+
             } else {
                 tickCount = 0;
                 isJammed = false;
+                superJammed = false;
             }
         }
 
@@ -392,9 +427,9 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
             }
         }
 
-        if (config.wildySafer() && !wildySaferScript.fired) {
-            wildySaferScript.checkCombatAndRunToBank();
-        }
+        //if (config.wildySafer() && !wildySaferScript.fired) {
+          //  wildySaferScript.checkCombatAndRunToBank();
+        //}
     }
 
     public NPC findBryophyta() {
@@ -633,64 +668,64 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
 
                     // Debug to see what's happening
                     System.out.println("Hit registered at safespot, count: " + consecutiveHitsplatsMain);
-                            System.out.println("*** SETTING MOVE TO TRUE ***");
-                            wildySaferScript.move = true;
-                            consecutiveHitsplatsMain = 0; // Reset counter
+                    System.out.println("*** SETTING MOVE TO TRUE ***");
+                    wildySaferScript.move = true;
+                    consecutiveHitsplatsMain = 0; // Reset counter
 
-                        // Update the last hitsplat time
-                        lastHitsplatTimeMain = currentTime;
-                    }
+                    // Update the last hitsplat time
+                    lastHitsplatTimeMain = currentTime;
+                }
 
                 if (target == client.getLocalPlayer()){
                     if (wildySaferScript.iveMoved && wildySaferScript.isAtSafeSpot1()) {
-                            System.out.println("*** SETTING SAFESPOT1ATTACK TO TRUE ***");
-                            wildySaferScript.safeSpot1Attack = true;
+                        System.out.println("*** SETTING SAFESPOT1ATTACK TO TRUE ***");
+                        wildySaferScript.safeSpot1Attack = true;
                         System.out.println("*** you've been hit while at safespot1 ***");
-                        }
-                    }
-
-                }
-                }
-
-        if(config.wildy()) {
-
-        if (currentTarget != null) {
-            wildyKillerScript.hitsplatApplied = event.getHitsplat().isMine();
-        }
-
-
-        if (target == Microbot.getClient().getLocalPlayer()) {
-            if (hitsplat.getHitsplatType() == HitsplatID.BLOCK_ME || hitsplat.getHitsplatType() == HitsplatID.DAMAGE_ME) {
-                //System.out.println("registered a hit");
-                WorldView worldView = client.getWorldView(-1); // or getTopLevelWorldView()
-                if (worldView != null && worldView.players() != null && worldView.players().iterator().hasNext()) {
-                    int playerCount = 0;
-                    for (Player player : worldView.players()) {
-                        if (player != client.getLocalPlayer()) {
-                            playerCount++;
-                        }
-                    }
-
-                    if (playerCount > 0) {
-                        // There are players other than the local player
-                        System.out.println("There are other players in the world view.");
-                        for (Player player : worldView.players()) {
-                            System.out.println("there is a player nearby");
-                            System.out.println("is doing combat animation " + (!isNonCombatAnimation(player)));
-                            System.out.println("Interacting with me he is " + (player.getInteracting() == client.getLocalPlayer()));
-                            if (player.getInteracting() == client.getLocalPlayer() && !isNonCombatAnimation (player)) {
-                                Microbot.log("Someone is interacting with me while doing a combat animation");
-                                recentHitsplats.put(player, client.getTickCount());
-                                hitsplatIsTheirs = true;
-                                hitsplatSetTick = client.getTickCount(); // Record the tick when the flag is set
-                            }
-                        }
                     }
                 }
 
             }
         }
-    }
+
+        if(config.wildy()) {
+
+            if (currentTarget != null) {
+                wildyKillerScript.hitsplatApplied = event.getHitsplat().isMine();
+            }
+
+
+            if (target == Microbot.getClient().getLocalPlayer()) {
+                if (hitsplat.getHitsplatType() == HitsplatID.BLOCK_ME || hitsplat.getHitsplatType() == HitsplatID.DAMAGE_ME) {
+                    //System.out.println("registered a hit");
+                    WorldView worldView = client.getWorldView(-1); // or getTopLevelWorldView()
+                    if (worldView != null && worldView.players() != null && worldView.players().iterator().hasNext()) {
+                        int playerCount = 0;
+                        for (Player player : worldView.players()) {
+                            if (player != client.getLocalPlayer()) {
+                                playerCount++;
+                            }
+                        }
+
+                        if (playerCount > 0) {
+                            // There are players other than the local player
+                            System.out.println("There are other players in the world view.");
+                            for (Player player : worldView.players()) {
+                                System.out.println("there is a player nearby");
+                                System.out.println("is doing combat animation " + (!isNonCombatAnimation(player)));
+                                System.out.println("Interacting with me he is " + (player.getInteracting() == client.getLocalPlayer()));
+                                if (player.getInteracting() == client.getLocalPlayer() && !isNonCombatAnimation (player)) {
+                                    Microbot.log("Someone is interacting with me while doing a combat animation");
+                                    recentHitsplats.put(player, client.getTickCount());
+                                    hitsplatIsTheirs = true;
+                                    hitsplatSetTick = client.getTickCount(); // Record the tick when the flag is set
+                                }
+                            }
+                        }
+                    }
+
+                }
+            }
+        }
     }
     /**
      * Determines which player caused the hitsplat based on interaction and proximity.
@@ -744,51 +779,11 @@ public class MossKillerPlugin extends Plugin implements SchedulablePlugin {
 
     public boolean preparingForShutdown = false;
 
-    @Override
-    public LogicalCondition getStopCondition() {
-        return null;
-    }
-
-    @Override
-    @Subscribe
-    public void onPluginScheduleEntrySoftStopEvent(PluginScheduleEntrySoftStopEvent event) {
-
-        if (event.getPlugin() == this) {
-            // Set a flag to indicate preparation for shutdown
-            preparingForShutdown = true;
-
-            // Schedule the actual shutdown after a 1-minute delay
-            ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
-            executor.schedule(() -> {
-                Microbot.getClientThread().invokeLater(() -> {
-                    try {
-                        Microbot.getPluginManager().setPluginEnabled(this, false);
-                        Microbot.stopPlugin(this);
-                    } catch (Exception e) {
-                        log.error("Error stopping plugin", e);
-                    }
-                });
-                executor.shutdown();
-            }, 1, TimeUnit.MINUTES);
-        }
-    }
-
-    public boolean startedFromScheduler = false;
-
-    @Override
-    public LogicalCondition getStartCondition() {
-        startedFromScheduler = true;
-        // Create conditions that determine when your plugin can start
-        // Return null if the plugin can start anytime
-        return null;
-    }
-
     protected void shutDown() {
         exampleScript.shutdown();
         wildyKillerScript.shutdown();
         wildySaferScript.shutdown();
-        startedFromScheduler = false;
         preparingForShutdown = false;
         overlayManager.remove(mossKillerOverlay);
-        }
     }
+}

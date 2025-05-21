@@ -7,7 +7,6 @@ import net.runelite.api.widgets.ComponentID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.globval.enums.InterfaceTab;
-import net.runelite.client.plugins.microbot.qualityoflife.scripts.pouch.Pouch;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
@@ -2417,68 +2416,6 @@ public class Rs2Inventory {
         }
 
         return resultList.toArray(String[]::new);
-    }
-
-    public static boolean fillPouches() {
-        log("Fill pouches...");
-        for (Pouch pouch : Arrays.stream(Pouch.values()).filter(Pouch::hasRequiredRunecraftingLevel).collect(Collectors.toList())) {
-            pouch.fill();
-        }
-        return true;
-    }
-
-    public static boolean emptyPouches() {
-        if (isFull()) return false;
-        log("Empty pouches...");
-        for (Pouch pouch : Arrays.stream(Pouch.values()).filter(Pouch::hasRequiredRunecraftingLevel).collect(Collectors.toList())) {
-            pouch.empty();
-        }
-       return true;
-    }
-
-    public static boolean checkPouches() {
-        if (isFull()) return false;
-        log("Checking pouches...");
-        for (Pouch pouch : Arrays.stream(Pouch.values()).filter(Pouch::hasRequiredRunecraftingLevel).collect(Collectors.toList())) {
-            pouch.check();
-        }
-        return true;
-    }
-
-    public static boolean anyPouchUnknown() {
-        return Arrays.stream(Pouch.values()).filter(Pouch::hasPouchInInventory).anyMatch(x -> x.hasRequiredRunecraftingLevel() && x.isUnknown());
-    }
-
-    public static boolean anyPouchEmpty() {
-        return Arrays.stream(Pouch.values()).filter(Pouch::hasPouchInInventory).anyMatch(x -> x.hasRequiredRunecraftingLevel() && x.getRemaining() > 0);
-    }
-
-    public static boolean anyPouchFull() {
-        return Arrays.stream(Pouch.values()).filter(Pouch::hasPouchInInventory).anyMatch(x -> x.hasRequiredRunecraftingLevel() && x.getHolding() > 0);
-    }
-
-    public static boolean allPouchesFull() {
-        return Arrays.stream(Pouch.values()).filter(Pouch::hasPouchInInventory).allMatch(x -> (x.hasRequiredRunecraftingLevel() && x.getRemaining() <= 0) || !x.hasRequiredRunecraftingLevel());
-    }
-
-    public static boolean allPouchesEmpty() {
-        return Arrays.stream(Pouch.values()).filter(Pouch::hasPouchInInventory).allMatch(x -> (x.hasRequiredRunecraftingLevel() && x.getHolding() <= 0) || !x.hasRequiredRunecraftingLevel());
-    }
-
-    public static boolean hasDegradedPouch() {
-        return Arrays.stream(Pouch.values()).anyMatch(Pouch::isDegraded);
-    }
-
-    public static boolean hasAnyPouch() {
-        return Arrays.stream(Pouch.values()).anyMatch(Pouch::hasPouchInInventory);
-    }
-
-    public static int getRemainingCapacityInPouches() {
-        return Arrays.stream(Pouch.values())
-                .filter(Pouch::hasRequiredRunecraftingLevel)
-                .filter(Pouch::hasPouchInInventory)
-                .mapToInt(Pouch::getRemaining)
-                .sum();
     }
 
     /**

@@ -28,7 +28,6 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import net.runelite.api.SpriteID;
 import net.runelite.client.game.ItemManager;
-import net.runelite.client.plugins.microbot.questhelper.requirements.util.Spellbook;
 import net.runelite.client.plugins.microbot.util.widget.Rs2Widget;
 
 import java.util.Arrays;

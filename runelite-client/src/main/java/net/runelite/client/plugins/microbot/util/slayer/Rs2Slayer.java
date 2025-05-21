@@ -17,7 +17,6 @@ import net.runelite.client.plugins.microbot.util.npc.Rs2NpcManager;
 import net.runelite.client.plugins.microbot.util.slayer.enums.ProtectiveEquipment;
 import net.runelite.client.plugins.microbot.util.slayer.enums.SlayerMaster;
 import net.runelite.client.plugins.microbot.util.walker.Rs2Walker;
-import net.runelite.client.plugins.slayer.Task;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -127,14 +126,6 @@ public class Rs2Slayer {
      *
      * @return true if the player's Slayer task creature has a weakness, false otherwise
      */
-    // has slayer task weakness
-    public static boolean hasSlayerTaskWeakness() {
-        String taskName = getSlayerTask();
-        if (taskName == null) {
-            return false;
-        }
-        return Objects.requireNonNull(Task.getTask(getSlayerTask())).getWeaknessItem() != -1;
-    }
 
     /**
      * Retrieves the weakness item for the player's current Slayer task creature.
@@ -146,37 +137,12 @@ public class Rs2Slayer {
      * @return the name of the weakness item for the Slayer task creature as a String,
      *         or null if the player does not have an active task
      */
-    // get weakness item for slayer task
-    public static String getSlayerTaskWeaknessName() {
-        String taskName = getSlayerTask();
-        if (taskName == null) {
-            return null;
-        }
-        int itemId = Objects.requireNonNull(Task.getTask(getSlayerTask())).getWeaknessItem();
-        return Microbot.getClientThread().runOnClientThreadOptional(() -> Microbot.getClient().getItemDefinition(itemId).getName()).orElse("");
-    }
-
-    public static int getSlayerTaskWeakness() {
-        String taskName = getSlayerTask();
-        if (taskName == null) {
-            return -1;
-        }
-        return Objects.requireNonNull(Task.getTask(getSlayerTask())).getWeaknessItem();
-    }
 
     /**
      * Retrieves the weakness threshold for the player's current Slayer task.
      *
      * @return the weakness threshold as an integer value, or -1 if the player does not have an active Slayer task
      */
-    // get weakness threshold for slayer task
-    public static int getSlayerTaskWeaknessThreshold() {
-        String taskName = getSlayerTask();
-        if (taskName == null) {
-            return -1;
-        }
-        return Objects.requireNonNull(Task.getTask(getSlayerTask())).getWeaknessThreshold();
-    }
 
     /**
      * Retrieves the protective equipment recommended for the player's current Slayer task creature.

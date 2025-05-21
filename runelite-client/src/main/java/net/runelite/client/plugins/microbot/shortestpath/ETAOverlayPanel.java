@@ -2,7 +2,6 @@ package net.runelite.client.plugins.microbot.shortestpath;
 
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
-import net.runelite.client.plugins.runenergy.RunEnergyPlugin;
 import net.runelite.client.ui.overlay.OverlayPanel;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.components.LineComponent;
@@ -34,16 +33,6 @@ public class ETAOverlayPanel extends OverlayPanel {
                 List<WorldPoint> path = ShortestPathPlugin.getPathfinder().getPath();
                 WorldPoint playerLocation = Rs2Player.getWorldLocation();
 
-                int progressIndex = findClosestPointIndex(playerLocation, path);
-
-                int remainingPathLength = path.size() - progressIndex;
-
-                String remainingTime = RunEnergyPlugin.calculateTravelTime(remainingPathLength, plugin.getConfig().showInSeconds());
-
-                panelComponent.getChildren().add(LineComponent.builder()
-                        .left("Est. Time till Arrival:")
-                        .right(remainingTime)
-                        .build());
             } else {
                 if (!panelComponent.getChildren().isEmpty()) {
                     panelComponent.getChildren().clear();

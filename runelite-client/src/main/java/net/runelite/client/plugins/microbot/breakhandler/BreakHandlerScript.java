@@ -2,6 +2,7 @@ package net.runelite.client.plugins.microbot.breakhandler;
 
 import lombok.Getter;
 import lombok.Setter;
+import net.runelite.api.GameState;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
@@ -136,7 +137,16 @@ public class BreakHandlerScript extends Script {
         if (config.logoutAfterBreak()) {
             Rs2Player.logout();
         }
-    }
+
+        sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60000);
+        if (!Microbot.activate2ndAccount) {
+            Microbot.activate2ndAccount = true;
+            Microbot.guard2ndSession = true;
+        } else {
+            Microbot.activate2ndAccount = false;
+            Microbot.guard2ndSession = false;
+        }
+        }
 
     @Override
     public void shutdown() {

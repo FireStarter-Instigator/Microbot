@@ -27,12 +27,6 @@ import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginInstantiationException;
 import net.runelite.client.plugins.PluginManager;
-import net.runelite.client.plugins.loottracker.LootTrackerItem;
-import net.runelite.client.plugins.loottracker.LootTrackerPlugin;
-import net.runelite.client.plugins.loottracker.LootTrackerRecord;
-import net.runelite.client.plugins.microbot.configs.SpecialAttackConfigs;
-import net.runelite.client.plugins.microbot.dashboard.PluginRequestModel;
-import net.runelite.client.plugins.microbot.qualityoflife.scripts.pouch.PouchScript;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2ItemModel;
 import net.runelite.client.plugins.microbot.util.item.Rs2ItemManager;
 import net.runelite.client.plugins.microbot.util.menu.NewMenuEntry;
@@ -76,11 +70,11 @@ public class Microbot {
     //Resulting in a faster startup
     private static final String VERSION_FILE_PATH = "debug_temp_version.txt";
     private static final ScheduledExecutorService xpSchedulor = Executors.newSingleThreadScheduledExecutor();
-    @Getter
-    private static final SpecialAttackConfigs specialAttackConfigs = new SpecialAttackConfigs();
     public static MenuEntry targetMenu;
     public static boolean isGainingExp = false;
     public static boolean pauseAllScripts = false;
+    public static boolean activate2ndAccount = false;
+    public static boolean guard2ndSession = false;
     public static String status = "IDLE";
     public static boolean enableAutoRunOn = true;
     public static boolean useStaminaPotsIfNeeded = true;
@@ -130,9 +124,6 @@ public class Microbot {
     private static WorldService worldService;
     @Getter
     @Setter
-    private static List<PluginRequestModel> botPlugins = new ArrayList<>();
-    @Getter
-    @Setter
     private static PluginManager pluginManager;
     @Getter
     @Setter
@@ -148,13 +139,7 @@ public class Microbot {
     private static TooltipManager tooltipManager;
     private static ScheduledFuture<?> xpSchedulorFuture;
     private static net.runelite.api.World quickHopTargetWorld;
-    /**
-     * Pouchscript is injected in the main MicrobotPlugin as it's being used in multiple scripts
-     */
-    @Getter
-    @Setter
-    @Inject
-    private static PouchScript pouchScript;
+
     public static boolean isCantReachTargetDetectionEnabled = false;
 
     public static boolean cantReachTarget = false;
@@ -455,40 +440,6 @@ public class Microbot {
         }
     }
 
-    public static List<LootTrackerRecord> getAggregateLootRecords() {
-        return LootTrackerPlugin.panel.aggregateRecords;
-    }
-
-    public static LootTrackerRecord getAggregateLootRecords(String npcName) {
-        return getAggregateLootRecords()
-                .stream()
-                .filter(x -> x.getTitle().equalsIgnoreCase(npcName))
-                .findFirst()
-                .orElse(null);
-    }
-
-    /**
-     * Calculates the total GE value of loot records for a specific NPC.
-     * This method uses reflection to access private methods and fields of the LootTrackerItem class.
-     * @param npcName name of the npc to get the loot records for
-     * @return total GE value of the loot records
-     */
-    public static long getAggregateLootRecordsTotalGevalue(String npcName) {
-        LootTrackerRecord record = getAggregateLootRecords(npcName);
-        if (record == null) return 0;
-
-        long totalGeValue = 0;
-        try {
-            LootTrackerItem[] items = record.getItems();
-            for (LootTrackerItem item : items) {;
-                totalGeValue += item.getTotalGePrice();
-            }
-        } catch (Exception e) {
-            log.error("Error calculating total GE value", e);
-        }
-
-        return totalGeValue;
-    }
 
     /**
      * Logs the stack trace of an exception to the console and chat.

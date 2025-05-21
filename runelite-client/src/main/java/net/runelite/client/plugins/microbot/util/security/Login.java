@@ -1,5 +1,6 @@
 package net.runelite.client.plugins.microbot.util.security;
 
+import net.runelite.api.GameState;
 import net.runelite.client.config.ConfigProfile;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
@@ -9,6 +10,7 @@ import net.runelite.http.api.worlds.WorldRegion;
 import net.runelite.http.api.worlds.WorldResult;
 import net.runelite.http.api.worlds.WorldType;
 
+import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.Random;
@@ -51,7 +53,7 @@ public class Login {
         }
         Microbot.getClient().setUsername(username);
         try {
-            Microbot.getClient().setPassword(Encryption.decrypt(password));
+            Microbot.getClient().setPassword(password); // <-- skip encryption
         } catch (Exception e) {
             System.out.println("no password has been set in the profile");
         }
@@ -203,4 +205,22 @@ public class Login {
             System.out.println("Failed to find world");
         }
     }
+
+    public static void login(String username, String password) {
+        if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN) return;
+
+        Microbot.getClient().setUsername(username);
+        Microbot.getClient().setPassword(password);
+
+        // Simulate pressing Enter
+        Robot robot;
+        try {
+            robot = new Robot();
+            robot.keyPress(KeyEvent.VK_ENTER);
+            robot.keyRelease(KeyEvent.VK_ENTER);
+        } catch (AWTException e) {
+            e.printStackTrace();
+        }
+    }
+
 }

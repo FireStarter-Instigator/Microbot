@@ -2,12 +2,15 @@ package net.runelite.client.plugins.microbot.bee.MossKiller;
 
 import net.runelite.api.Client;
 import net.runelite.api.Player;
+import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
+import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
 import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
+import net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity;
 import net.runelite.client.plugins.microbot.util.bank.enums.BankLocation;
 import net.runelite.client.plugins.microbot.util.camera.Rs2Camera;
 import net.runelite.client.plugins.microbot.util.combat.Rs2Combat;
@@ -15,6 +18,7 @@ import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.grounditem.Rs2GroundItem;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
 import net.runelite.client.plugins.microbot.util.magic.Rs2CombatSpells;
+import net.runelite.client.plugins.microbot.util.magic.Rs2Magic;
 import net.runelite.client.plugins.microbot.util.math.Rs2Random;
 import net.runelite.client.plugins.microbot.util.models.RS2Item;
 import net.runelite.client.plugins.microbot.util.npc.Rs2Npc;
@@ -33,14 +37,17 @@ import static net.runelite.api.EquipmentInventorySlot.AMMO;
 import static net.runelite.api.EquipmentInventorySlot.WEAPON;
 import static net.runelite.api.ItemID.*;
 import static net.runelite.api.NpcID.MOSS_GIANT_2093;
+import static net.runelite.api.Skill.DEFENCE;
 import static net.runelite.client.plugins.microbot.bee.MossKiller.Enums.AttackStyle.MAGIC;
 import static net.runelite.client.plugins.microbot.bee.MossKiller.Enums.AttackStyle.RANGE;
 import static net.runelite.client.plugins.microbot.util.npc.Rs2Npc.getNpcs;
 import static net.runelite.client.plugins.microbot.util.walker.Rs2Walker.walkFastCanvas;
 import static net.runelite.client.plugins.microbot.util.walker.Rs2Walker.walkTo;
+import static net.runelite.api.Skill.WOODCUTTING;
+import static net.runelite.client.plugins.skillcalculator.skills.MagicAction.HIGH_LEVEL_ALCHEMY;
 
 public class WildySaferScript extends Script {
-    
+
     @Inject
     MossKillerPlugin mossKillerPlugin;
 
@@ -63,7 +70,7 @@ public class WildySaferScript extends Script {
         WildySaferScript.config = config;
     }
 
-    private static int[] LOOT_LIST = new int[]{MOSSY_KEY, LAW_RUNE, AIR_RUNE, COSMIC_RUNE, CHAOS_RUNE, DEATH_RUNE, NATURE_RUNE, UNCUT_RUBY, UNCUT_DIAMOND, MITHRIL_ARROW};
+    private static int[] LOOT_LIST = new int[]{MOSSY_KEY, LAW_RUNE, AIR_RUNE, COSMIC_RUNE, CHAOS_RUNE, DEATH_RUNE, NATURE_RUNE, UNCUT_RUBY, UNCUT_DIAMOND, MITHRIL_ARROW, STEEL_BAR};
     private static int[] ALCHABLES = new int[]{STEEL_KITESHIELD, MITHRIL_SWORD, BLACK_SQ_SHIELD};
 
     private static final WorldArea SAFE_ZONE_AREA = new WorldArea(3130, 3822, 30, 20, 0);
@@ -79,20 +86,33 @@ public class WildySaferScript extends Script {
 
     public static boolean test = false;
     public boolean run(MossKillerConfig config) {
+        if (mainScheduledFuture != null && !mainScheduledFuture.isCancelled() && !mainScheduledFuture.isDone()) {
+            Microbot.log("Scheduled task already running.");
+            return false;
+        }
         Microbot.enableAutoRunOn = false;
         Rs2AntibanSettings.naturalMouse = true;
         Rs2AntibanSettings.simulateMistakes = true;
+        Rs2Antiban.setActivityIntensity(ActivityIntensity.MODERATE);
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {
             try {
-                if (!Microbot.isLoggedIn()) return;
-                if (!super.run()) return;
+                if (!Microbot.isLoggedIn()) {
+                    Microbot.log("Not logged in, skipping tick.");
+                    return;}
+                if (!super.run()) {Microbot.log("super.run() returned false, skipping tick.");
+                    return;}
+                if (Microbot.getClient() == null || Microbot.getClient().getLocalPlayer() == null) {
+                    Microbot.log("Client or local player not ready. Skipping tick.");
+                    return;
+                }
                 long startTime = System.currentTimeMillis();
-
-                if (mossKillerPlugin.startedFromScheduler) {prepareSchedulerStart();
-                    mossKillerPlugin.startedFromScheduler = false;}
 
                 if (mossKillerPlugin.preparingForShutdown) {
                     MossKillerScript.prepareSoftStop();}
+
+                if (Rs2Inventory.contains(MOSSY_KEY)) {
+                    doBankingLogic();
+                }
 
                 //if you're at moss giants and your inventory is not prepared, prepare inventory
                 if (isInMossGiantArea() && !isInventoryPreparedMage()) {
@@ -109,9 +129,8 @@ public class WildySaferScript extends Script {
                 // If you're not at moss giants but have prepared inventory, go to moss giants
                 if (!isInMossGiantArea() && equipmentIsPrepared()) {
                     System.out.println("not in moss giant area but we are prepared");
-                    if (config.attackStyle() == MAGIC && isEquippedWithRequiredItems() && isInventoryPreparedMage()) {walkTo(SAFESPOT);}
+                    if (config.attackStyle() == MAGIC && isEquippedWithRequiredItems() && isInventoryPreparedMage()) {walkTo(SAFESPOT);} else if (config.attackStyle() == MAGIC){doBankingLogic();}
                     if (config.attackStyle() == RANGE && isEquippedWithRequiredItemsRange() && isInventoryPreparedArcher()) {walkTo(SAFESPOT);}
-                    return;
                     // if you're not at moss giants but don't have prepared inventory, prepare inventory
                 }
 
@@ -131,7 +150,7 @@ public class WildySaferScript extends Script {
                 }
 
                 // If at safe area of moss giants and there is items to loot, loot them
-                if (isInMossGiantArea() && itemsToLoot()) {
+                if (isInMossGiantArea() && itemsToLoot() && !isAnyMossGiantInteractingWithMe()) {
                     lootItems();
                     if (config.attackStyle() == RANGE && Rs2Inventory.contains(MITHRIL_ARROW)) {
                         System.out.println("getting here?");
@@ -163,6 +182,29 @@ public class WildySaferScript extends Script {
                     doBankingLogic();
                 }
 
+                Rs2Player.eatAt(70);
+
+                if (Rs2Inventory.contains(NATURE_RUNE) &&
+                        !Rs2Inventory.contains(STAFF_OF_FIRE) &&
+                        Rs2Inventory.contains(ALCHABLES) &&
+                        config.alchLoot()) {
+
+                    if (config.attackStyle() == RANGE && !Rs2Inventory.contains(FIRE_RUNE, 5)) return;
+
+                    if (Rs2Player.getRealSkillLevel(Skill.MAGIC) > 54 && Rs2Magic.canCast(HIGH_LEVEL_ALCHEMY)) {
+
+                        if (Rs2Inventory.contains(STEEL_KITESHIELD)) {
+                            Rs2Magic.alch("Steel kiteshield");
+                        } else if (Rs2Inventory.contains(BLACK_SQ_SHIELD)) {
+                            Rs2Magic.alch("Black sq shield");
+                        } else if (Rs2Inventory.contains(MITHRIL_SWORD)) {
+                            Rs2Magic.alch("Mithril sword");
+                        }
+
+                        Rs2Player.waitForXpDrop(Skill.MAGIC, 10000, false);
+                    }
+                }
+
                 // if at the safe spot attack the moss giant and run to the safespot
                 if (isAtSafeSpot() && !Rs2Player.isInteracting() && desired2093Exists()) {
                     attackMossGiant();
@@ -171,7 +213,12 @@ public class WildySaferScript extends Script {
                 if (isAtSafeSpot() && move) {
                     walkFastCanvas(SAFESPOT1);
                     sleep(900,1400);
-                    Rs2Npc.interact(MOSS_GIANT_2093,"attack");
+                    Rs2Npc.interact(MOSS_GIANT_2093,"Attack");
+                    sleepUntil(() -> Rs2Player.getInteracting() != null);
+                    if (Rs2Player.getInteracting() == null) {
+                        Microbot.log("We are not interacting with anything, trying to attack again");
+                        Rs2Npc.interact(MOSS_GIANT_2093,"Attack");
+                    }
                     move = false;
                     iveMoved = true;
                 }
@@ -191,7 +238,7 @@ public class WildySaferScript extends Script {
                     iveMoved = false;
                 }
 
-                if (config.buryBones()) {
+                if (config.buryBones() && !Rs2Player.isInteracting()) {
                     if (Rs2Inventory.contains(BIG_BONES)) {
                         sleep(100, 1750);
                         Rs2Inventory.interact(BIG_BONES, "Bury");
@@ -200,12 +247,14 @@ public class WildySaferScript extends Script {
                 }
 
                 // Check if any players are near and hop if there are
-                playersCheck();
+                if (SAFE_ZONE_AREA.contains(Rs2Player.getWorldLocation())) playersCheck();
 
+                if (mossKillerPlugin.isSuperJammed()) {if (Rs2Inventory.items() == null) {Microbot.log("Inventory has returned null, doing banking logic");
+                    doBankingLogic();}}
 
                 long endTime = System.currentTimeMillis();
                 long totalTime = endTime - startTime;
-                System.out.println("Total time for loop " + totalTime);
+                Microbot.log("Total time for loop " + totalTime);
 
             } catch (Exception ex) {
                 System.out.println(ex.getMessage());
@@ -216,16 +265,19 @@ public class WildySaferScript extends Script {
 
     private boolean equipmentIsPrepared() {
         if (config.attackStyle() == MAGIC && Rs2Equipment.isEquipped(STAFF_OF_FIRE, WEAPON)) {
-        return true;
+            return true;
         }
 
         return config.attackStyle() == RANGE && Rs2Equipment.isEquipped(MAPLE_SHORTBOW, WEAPON) && Rs2Equipment.isEquipped(MITHRIL_ARROW, AMMO);
     }
 
-    int interactingTicks = 0;
+    /// /// reserved for anti-pk logic /// ///
 
-    public void checkCombatAndRunToBank() {
-        if (Rs2Player.isInCombat()) {
+    //int interactingTicks = 0;
+
+    /*public void dealWithPker() {
+        if (Rs2Npc.getNpcsForPlayer() == null
+                && Rs2Player.getPlayersInCombatLevelRange() != null) {
             Player localPlayer = Rs2Player.getLocalPlayer();
             for (Rs2PlayerModel p : Rs2Player.getPlayersInCombatLevelRange()) {
                 if (p != null && p != localPlayer && p.getInteracting() == localPlayer) {
@@ -235,13 +287,12 @@ public class WildySaferScript extends Script {
             }
 
             if (interactingTicks > 3) {
-                Rs2Bank.walkToBank();
                 fired = true;
             }
         } else {
             interactingTicks = 0; // reset if not in combat
         }
-    }
+    }*/
 
 
     private boolean isInMossGiantArea() {
@@ -280,7 +331,7 @@ public class WildySaferScript extends Script {
     }
 
     private void playersCheck() {
-        if(!mossKillerScript.getNearbyPlayers(7).isEmpty()){
+        if(!mossKillerScript.getNearbyPlayers(14).isEmpty()){
 
             if(playerCounter > 15) {
                 sleep(10000, 15000);
@@ -431,6 +482,10 @@ public class WildySaferScript extends Script {
                 // If we already looted this item, continue to next item
                 if (itemLooted) continue;
 
+                if (Rs2GroundItem.loot("Coins", 119, 7)) {
+                    Rs2Inventory.waitForInventoryChanges(3500);
+                }
+
                 // Handle alchables if enabled
                 if (config.alchLoot() && !Rs2Inventory.isFull()) {
                     System.out.println("Checking for alchables, config.alchLoot() = " + config.alchLoot());
@@ -458,6 +513,7 @@ public class WildySaferScript extends Script {
                 }
             }
         }
+        sleep(400,900);
     }
 
     private boolean desired2093Exists() {
@@ -481,74 +537,72 @@ public class WildySaferScript extends Script {
 
         if (config.attackStyle() == RANGE) {
             if (Rs2Bank.isOpen()) {
-                Rs2Bank.depositAll();}
+                Rs2Bank.depositAll();
+            }
 
             if (!Rs2Bank.isOpen()) {
                 Rs2Bank.walkToBank();
                 Rs2Bank.walkToBankAndUseBank();
                 if (!Rs2Bank.isOpen()) {
-                Rs2Equipment.unEquip(AMMO);
-                Rs2Bank.walkToBankAndUseBank();
-                sleep(2000,4000);
-            }
+                    Rs2Equipment.unEquip(AMMO);
+                    Rs2Bank.walkToBankAndUseBank();
+                    sleep(2000,4000);
+                }
             }
         }
-
-
-        if (config.attackStyle() == MAGIC && !Rs2Bank.isOpen()) {
-
-            Rs2Bank.walkToBank();
-            Rs2Bank.walkToBankAndUseBank();
-            sleep(1000);
-            return;
-        }
-
 
         if (config.attackStyle() == RANGE && !Rs2Bank.isOpen()) {
             Rs2Bank.walkToBank();
             Rs2Bank.walkToBankAndUseBank();
             sleep(800,1900);
             if (Rs2Bank.openBank()){
-                sleep(2200,3200); if (Rs2Bank.count(APPLE_PIE) < 16 ||
-                    Rs2Bank.count(MITHRIL_ARROW) < config.mithrilArrowAmount() ||
-                    !Rs2Bank.hasItem(MAPLE_SHORTBOW)) {
+                if (Rs2Bank.isOpen()) {
+                    sleep(2200,3200); if (Rs2Bank.count(APPLE_PIE) < 16 ||
+                            Rs2Bank.count(MITHRIL_ARROW) < config.mithrilArrowAmount() ||
+                            !Rs2Bank.hasItem(MAPLE_SHORTBOW)) {
 
-                Microbot.log("Missing required items in the bank. Shutting down script.");
-                shutdown(); // Stop script
-                return;
+                        Microbot.log("Missing required items in the bank. Shutting down script.");
+                        shutdown(); // Stop script
+                        return;
+                    }
+                }
             }
         }
-        }
         if (config.attackStyle() == MAGIC) {
-            Rs2Bank.walkToBank();
-            Rs2Bank.walkToBankAndUseBank();
-            sleepUntil(Rs2Bank::isOpen, 15000);
-            if (!Rs2Bank.isOpen()) {Rs2Bank.openBank();
-            System.out.println("called to open bank twice");
-            sleepUntil(Rs2Bank::isOpen);}// Check if required consumables exist in the bank with the correct amounts
-            if (Rs2Bank.isOpen() && Rs2Bank.count(APPLE_PIE) < 16 ||
-                    Rs2Bank.count(MIND_RUNE) < 750 ||
-                    Rs2Bank.count(AIR_RUNE) < 1550 ||
-                    !Rs2Bank.hasItem(STAFF_OF_FIRE)) {
+            if (!Rs2Bank.isOpen()) {
+                Rs2Bank.walkToBank();
+                Rs2Bank.walkToBankAndUseBank();
+                sleepUntil(Rs2Bank::isOpen, 15000);
+                if (!Rs2Bank.isOpen()) {
+                    Rs2Bank.openBank();
+                    System.out.println("called to open bank twice");
+                    sleepUntil(Rs2Bank::isOpen);
+                }// Check if required consumables exist in the bank with the correct amounts
+                if (Rs2Bank.isOpen() && Rs2Bank.count(APPLE_PIE) < 16 ||
+                        Rs2Bank.count(MIND_RUNE) < 750 ||
+                        Rs2Bank.count(AIR_RUNE) < 1550 ||
+                        !Rs2Bank.hasItem(STAFF_OF_FIRE)) {
 
-                Microbot.log("Missing required consumables in the bank. Shutting down script.");
-                shutdown(); // Stop script
-                return;
-            } }
+                    Microbot.log("Missing required consumables in the bank. Shutting down script.");
+                    shutdown(); // Stop script
+                    return;
+                }
+            }
+        }
 
-        // Deposit all items
+        sleepUntil(Rs2Bank::isOpen);
         Rs2Bank.depositAll();
         sleep(600);
 
         // Withdraw required consumables
-        Rs2Bank.withdrawX(APPLE_PIE, 16);
+        if (Rs2Player.getRealSkillLevel(DEFENCE) < 30) {Rs2Bank.withdrawX(APPLE_PIE, 16);} else {Rs2Bank.withdrawX(APPLE_PIE, 8);}
         sleep(300);
         if (config.attackStyle() == MAGIC) {
             Rs2Bank.withdrawX(MIND_RUNE, 750);
             sleep(300);
             Rs2Bank.withdrawX(AIR_RUNE, 1550);
             sleep(300);
-            Rs2Bank.withdrawX(LAW_RUNE, 6);
+            Rs2Bank.withdrawOne(LAW_RUNE);
             sleep(300);
 
             // Check if equipped with necessary items
@@ -571,6 +625,7 @@ public class WildySaferScript extends Script {
                 OutfitHelper.equipOutfit(OutfitHelper.OutfitType.NAKED_MAGE);
                 Rs2Bank.withdrawAndEquip(STAFF_OF_FIRE);
                 Rs2Bank.withdrawAndEquip(capeId);
+                sleep(600,900);
             }
         }
 
@@ -601,12 +656,28 @@ public class WildySaferScript extends Script {
                     sleepUntil(() -> Rs2Equipment.isWearing(itemId), 5000);
                 }
             }
+
+            Rs2Bank.withdrawX(MITHRIL_ARROW, config.mithrilArrowAmount());
+            sleep(400,800);
+            Rs2Inventory.equip(MITHRIL_ARROW);
+            sleep(300);
+            if (Rs2Player.getRealSkillLevel(Skill.MAGIC) > 24) {
+                Rs2Bank.withdrawOne(LAW_RUNE);
+                sleep(400,800);
+                Rs2Bank.withdrawX(AIR_RUNE,3);
+                sleep(400,800);
+                Rs2Bank.withdrawOne(FIRE_RUNE);
+                sleep(400,800);
+            }
+
         }
 
-        Rs2Bank.withdrawX(MITHRIL_ARROW, config.mithrilArrowAmount());
-        sleep(400,800);
-        Rs2Inventory.equip(MITHRIL_ARROW);
-        sleep(300);
+        if (config.alchLoot() && Rs2Player.getRealSkillLevel(Skill.MAGIC) > 54) {Rs2Bank.withdrawX(NATURE_RUNE, 10);
+            if (config.attackStyle() == RANGE && Rs2Player.getRealSkillLevel(Skill.MAGIC) > 54) Rs2Bank.withdrawX(FIRE_RUNE,50);}
+
+        if (Microbot.getClient().getRealSkillLevel(WOODCUTTING) > 56 && Rs2Player.getWorldLocation().getY() < 3520) {
+            Rs2Bank.withdrawOne("axe", false);
+        }
 
         Rs2Bank.closeBank();
     }
@@ -637,13 +708,13 @@ public class WildySaferScript extends Script {
     }
 
     private void prepareSchedulerStart() {
-            Rs2Bank.walkToBank();
-            Rs2Bank.openBank();
-            sleepUntil(Rs2Bank::isOpen);
-            Rs2Bank.depositAll();
-            Rs2Bank.depositEquipment();
-            Rs2Bank.closeBank();
-            Rs2Bank.walkToBank(BankLocation.FEROX_ENCLAVE);
+        Rs2Bank.walkToBank();
+        Rs2Bank.openBank();
+        sleepUntil(Rs2Bank::isOpen);
+        Rs2Bank.depositAll();
+        Rs2Bank.depositEquipment();
+        Rs2Bank.closeBank();
+        Rs2Bank.walkToBank(BankLocation.FEROX_ENCLAVE);
     }
 
     private boolean isInventoryPreparedMage() {
@@ -664,4 +735,3 @@ public class WildySaferScript extends Script {
         iveMoved = false;
     }
 }
-

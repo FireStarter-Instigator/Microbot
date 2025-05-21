@@ -21,8 +21,6 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.PluginInstantiationException;
 import net.runelite.client.plugins.PluginManager;
-import net.runelite.client.plugins.microbot.qualityoflife.scripts.pouch.PouchOverlay;
-import net.runelite.client.plugins.microbot.qualityoflife.scripts.pouch.PouchScript;
 import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Gembag;
@@ -101,10 +99,6 @@ public class MicrobotPlugin extends Plugin {
     @Inject
     private NaturalMouse naturalMouse;
     @Inject
-    private PouchScript pouchScript;
-    @Inject
-    private PouchOverlay pouchOverlay;
-    @Inject
     private MouseManager mouseManager;
 
     @Override
@@ -133,10 +127,6 @@ public class MicrobotPlugin extends Plugin {
             overlayManager.add(microbotOverlay);
             overlayManager.add(gembagOverlay);
         }
-
-        Microbot.setPouchScript(pouchScript);
-        pouchScript.startUp();
-        overlayManager.add(pouchOverlay);
         Microbot.setRs2ItemManager(new Rs2ItemManager());
 
 
@@ -156,7 +146,6 @@ public class MicrobotPlugin extends Plugin {
 
     @Subscribe
     public void onItemContainerChanged(ItemContainerChanged event) {
-        pouchScript.onItemContainerChanged(event);
         if (event.getContainerId() == InventoryID.BANK.getId()) {
             Rs2Bank.storeBankItemsInMemory(event);
         } else if (event.getContainerId() == InventoryID.INVENTORY.getId()) {
@@ -222,7 +211,6 @@ public class MicrobotPlugin extends Plugin {
 
     @Subscribe
     private void onMenuOptionClicked(MenuOptionClicked event) {
-        Microbot.getPouchScript().onMenuOptionClicked(event);
         Rs2Gembag.onMenuOptionClicked(event);
         Microbot.targetMenu = null;
         System.out.println(event.getMenuEntry());
@@ -236,7 +224,6 @@ public class MicrobotPlugin extends Plugin {
         if (event.getType() == ChatMessageType.GAMEMESSAGE && event.getMessage().toLowerCase().contains("you can't log into a non-members")) {
             Microbot.cantHopWorld = true;
         }
-        Microbot.getPouchScript().onChatMessage(event);
         Rs2Gembag.onChatMessage(event);
     }
 
@@ -268,11 +255,6 @@ public class MicrobotPlugin extends Plugin {
     @Subscribe
     public void onConfigChanged(ConfigChanged ev) {
         if (ev.getKey().equals("displayPouchCounter")) {
-            if (ev.getNewValue() == "true") {
-                Microbot.getPouchScript().startUp();
-            } else {
-                Microbot.getPouchScript().shutdown();
-            }
         }
     }
 

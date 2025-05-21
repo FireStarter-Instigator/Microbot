@@ -41,7 +41,6 @@ import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.events.SessionClose;
 import net.runelite.client.events.SessionOpen;
 import net.runelite.client.plugins.microbot.util.security.Login;
-import net.runelite.client.plugins.screenmarkers.ScreenMarkerPlugin;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.DragAndDropReorderPane;
@@ -76,7 +75,6 @@ import java.util.concurrent.ScheduledExecutorService;
 class ProfilePanel extends PluginPanel {
     private static final int MAX_PROFILES = 100;
 
-    private static final ImageIcon ADD_ICON = new ImageIcon(ImageUtil.loadImageResource(ScreenMarkerPlugin.class, "add_icon.png"));
     private static final ImageIcon DELETE_ICON = new ImageIcon(ImageUtil.loadImageResource(ProfilePanel.class, "mdi_delete.png"));
     private static final ImageIcon EXPORT_ICON = new ImageIcon(ImageUtil.loadImageResource(ProfilePanel.class, "mdi_export.png"));
     private static final ImageIcon RENAME_ICON;
@@ -94,7 +92,6 @@ class ProfilePanel extends PluginPanel {
     private final ScheduledExecutorService executor;
 
     private final DragAndDropReorderPane profilesList;
-    private final JButton addButton;
     private final JButton importButton;
 
     @Getter
@@ -138,8 +135,6 @@ class ProfilePanel extends PluginPanel {
         profilesList = new DragAndDropReorderPane();
         //profilesList.addDragListener(this::handleDrag);
 
-        addButton = new JButton("New Profile", ADD_ICON);
-        addButton.addActionListener(ev -> createProfile());
 
         importButton = new JButton("Import Profile");
         importButton.addActionListener(ev ->
@@ -164,7 +159,6 @@ class ProfilePanel extends PluginPanel {
                 .addComponent(profilesList)
                 .addGap(8)
                 .addGroup(layout.createParallelGroup()
-                        .addComponent(addButton)
                         .addComponent(importButton))
                 .addGap(8)
                 .addComponent(info));
@@ -172,7 +166,6 @@ class ProfilePanel extends PluginPanel {
         layout.setHorizontalGroup(layout.createParallelGroup()
                 .addComponent(profilesList)
                 .addGroup(layout.createSequentialGroup()
-                        .addComponent(addButton)
                         .addGap(8)
                         .addComponent(importButton))
                 .addComponent(info));
@@ -293,7 +286,6 @@ class ProfilePanel extends PluginPanel {
                 profilesList.add(pc);
             }
 
-            addButton.setEnabled(!limited);
             importButton.setEnabled(!limited);
 
             profilesList.revalidate();

@@ -365,27 +365,6 @@ public class Rs2Magic {
         return true;
     }
 
-    public static boolean repairPouchesWithLunar() {
-        log("Repairing pouches...");
-        if (npcContact("dark mage")) {
-            sleep(Rs2Random.randomGaussian(1100, 200));
-            Rs2Keyboard.keyPress(KeyEvent.VK_SPACE);
-            Rs2Dialogue.clickContinue();
-            sleep(Rs2Random.randomGaussian(1100, 200));
-            Rs2Widget.sleepUntilHasWidget("Can you repair my pouches?");
-            sleep(Rs2Random.randomGaussian(900, 300));
-            Rs2Keyboard.keyPress(KeyEvent.VK_SPACE);
-            Rs2Widget.clickWidget("Can you repair my pouches?", Optional.of(162), 0, true);
-            sleep(Rs2Random.randomGaussian(900, 200));
-            Rs2Keyboard.keyPress(KeyEvent.VK_SPACE);
-            sleepGaussian(700,200);
-            Rs2Keyboard.keyPress(KeyEvent.VK_SPACE);
-            sleep(Rs2Random.randomGaussian(1500, 300));
-            Rs2Tab.switchToInventoryTab();
-        }
-        return !Rs2Inventory.hasDegradedPouch();
-    }
-
     private static void alch(Widget alch) {
         alch(alch, null, 300, 600);
     }

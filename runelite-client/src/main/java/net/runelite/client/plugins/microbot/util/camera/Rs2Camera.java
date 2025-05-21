@@ -5,7 +5,6 @@ import net.runelite.api.Point;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.config.ConfigManager;
-import net.runelite.client.plugins.camera.CameraPlugin;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.util.Global;
 import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
@@ -105,13 +104,6 @@ public class Rs2Camera {
     public static void setAngle(int targetDegrees, int maxAngle) {
         // Default camera speed is 1
         double defaultCameraSpeed = 1f;
-
-        // If the camera plugin is enabled, get the camera speed from the config in case it has been changed
-        if (Microbot.isPluginEnabled(CameraPlugin.class)) {
-            String configGroup = "zoom";
-            String configKey = "cameraSpeed";
-            defaultCameraSpeed = Microbot.getInjector().getInstance(ConfigManager.class).getConfiguration(configGroup, configKey, double.class);
-        }
         // Set the camera speed to 3 to make the camera move faster
         Microbot.getClient().setCameraSpeed(3f);
 

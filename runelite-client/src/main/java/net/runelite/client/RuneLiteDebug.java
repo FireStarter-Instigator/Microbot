@@ -43,7 +43,6 @@ import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.externalplugins.ExternalPluginManager;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.microbot.MicrobotClientLoader;
-import net.runelite.client.plugins.microbot.sideloading.MicrobotPluginManager;
 import net.runelite.client.ui.ClientUI;
 import net.runelite.client.ui.FatalErrorDialog;
 import net.runelite.client.ui.SplashScreen;
@@ -147,9 +146,6 @@ public class RuneLiteDebug {
     @Inject
     @Nullable
     private TelemetryClient telemetryClient;
-
-    @Inject
-    private MicrobotPluginManager microbotPluginManager;
 
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ENGLISH);
@@ -365,7 +361,6 @@ public class RuneLiteDebug {
         Updater updater = injector.getInstance(Updater.class);
         updater.update(); // will exit if an update is in progress
 
-        microbotPluginManager.loadSideLoadPlugins();
         SplashScreen.stage(.70, null, "Finalizing configuration");
 
         // Plugins have provided their config, so set default config
@@ -400,11 +395,6 @@ public class RuneLiteDebug {
         }
 
         clientUI.show();
-
-        // This will initialize configuration
-        microbotPluginManager.loadCorePlugins(Arrays.asList("net.runelite.client.plugins.microbot", "net.runelite.client.plugins.banktags", "net.runelite.client.plugins.config", "net.runelite.client.plugins.cluescrolls",
-                "net.runelite.client.plugins.devtools", "net.runelite.client.plugins.stretchedmode", "net.runelite.client.plugins.gpu", "net.runelite.client.plugins.rsnhider"));
-
         // Start plugins later so we can already login
         pluginManager.startPlugins();
 
