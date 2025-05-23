@@ -68,13 +68,22 @@ public class Microbot {
     //Version path used to load the client faster when developing by checking version number
     //If the version is the same as the current version we do not download the latest .jar
     //Resulting in a faster startup
+    /**
+     * Tracks which account is currently active (0-3)
+     * 0 = Account 1
+     * 1 = Account 2
+     * 2 = Account 3
+     * 3 = Account 4
+     * 4 = Account 5
+     * 5 = Account 6
+     * 6 = Account 7
+     */
+    public static int activeAccountIndex = 0;
     private static final String VERSION_FILE_PATH = "debug_temp_version.txt";
     private static final ScheduledExecutorService xpSchedulor = Executors.newSingleThreadScheduledExecutor();
     public static MenuEntry targetMenu;
     public static boolean isGainingExp = false;
     public static boolean pauseAllScripts = false;
-    public static boolean activate2ndAccount = false;
-    public static boolean guard2ndSession = false;
     public static String status = "IDLE";
     public static boolean enableAutoRunOn = true;
     public static boolean useStaminaPotsIfNeeded = true;
@@ -620,7 +629,7 @@ public class Microbot {
                     Field[] fields = x.getClass().getDeclaredFields();
 
                     // Filter fields that are assignable to Script
-                    return java.util.Arrays.stream(fields)
+                    return Arrays.stream(fields)
                             .filter(field -> Script.class.isAssignableFrom(field.getType()))
                             .map(field -> {
                                 field.setAccessible(true); // Allow access to private fields
