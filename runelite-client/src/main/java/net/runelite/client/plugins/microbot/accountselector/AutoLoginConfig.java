@@ -48,7 +48,7 @@ public interface AutoLoginConfig extends Config {
             description = "Primary account username"
     )
     default String account1Username() {
-        return "";
+        return "baxter.ernestine177480@outlook.com";
     }
 
     @ConfigItem(
@@ -57,7 +57,7 @@ public interface AutoLoginConfig extends Config {
             description = "Primary account password"
     )
     default String account1Password() {
-        return "";
+        return "xcl7ngcl";
     }
 
     @ConfigItem(
@@ -66,7 +66,7 @@ public interface AutoLoginConfig extends Config {
             description = "Secondary account username"
     )
     default String account2Username() {
-        return "";
+        return "mejia.gwyn46872@gmail.com";
     }
 
     @ConfigItem(
@@ -75,7 +75,98 @@ public interface AutoLoginConfig extends Config {
             description = "Secondary account password"
     )
     default String account2Password() {
-        return "";
+        return "5ikld7gq";
+    }
+
+
+    @ConfigItem(
+            keyName = "account3 Username",
+            name = "Account 3 Username",
+            description = "Secondary account username"
+    )
+    default String account3Username() {
+        return "casper.vance41080@yahoo.com";
+    }
+
+    @ConfigItem(
+            keyName = "account3Password",
+            name = "Account 3 Password",
+            description = "3rd account password"
+    )
+    default String account3Password() {
+        return "kelhjm59";
+    }
+
+    @ConfigItem(
+            keyName = "account4Username",
+            name = "Account 4 Username",
+            description = "4th account username"
+    )
+    default String account4Username() {
+        return "hines.clemie129033@gmail.com";
+    }
+
+    @ConfigItem(
+            keyName = "account4Password",
+            name = "Account 4 Password",
+            description = "4th account password"
+    )
+    default String account4Password() {
+        return "ourexde2";
+    }
+
+    @ConfigItem(
+            keyName = "account5Username",
+            name = "Account 5 Username",
+            description = "5th account username"
+    )
+    default String account5Username() {
+        return "holmes.bartholomew54684@yahoo.com";
+    }
+
+    @ConfigItem(
+            keyName = "account5Password",
+            name = "Account 5 Password",
+            description = "5th account password"
+    )
+    default String account5Password() {
+        return "ipvsr0ej";
+    }
+
+    @ConfigItem(
+            keyName = "account6Username",
+            name = "Account 6 Username",
+            description = "6th account username"
+    )
+    default String account6Username() {
+        return "knight.nan24304@yahoo.com";
+    }
+
+    @ConfigItem(
+            keyName = "account6Password",
+            name = "Account 6 Password",
+            description = "6th account password"
+    )
+    default String account6Password() {
+        return "ordyhb5u";
+    }
+
+    @ConfigItem(
+            keyName = "account7Username",
+            name = "Account 7 Username",
+            description = "7th account username"
+    )
+    default String account7Username() {
+        return "acosta.jayvion4080@aol.com";
+    }
+
+    @ConfigItem(
+            keyName = "account7Password",
+            name = "Account 7 Password",
+            description = "7th account password"
+    )
+    default String account7Password() {
+        return "1jxvi3m8";
     }
 
 }
