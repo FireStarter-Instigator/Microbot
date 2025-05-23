@@ -2,12 +2,12 @@ package net.runelite.client.plugins.microbot.monkscript;
 
 import net.runelite.api.Client;
 import net.runelite.api.Player;
-import net.runelite.api.Tile;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
+import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
@@ -23,12 +23,13 @@ import net.runelite.client.plugins.microbot.util.walker.Rs2Walker;
 import javax.inject.Inject;
 import javax.swing.*;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static net.runelite.api.Skill.DEFENCE;
-import static net.runelite.client.plugins.microbot.util.walker.Rs2Walker.walkTo;
+import static net.runelite.client.plugins.microbot.monkscript.AutoWoodcuttingScript.cabbages;
 
 public class MonkKillerScript extends Script {
 
@@ -43,11 +44,15 @@ public class MonkKillerScript extends Script {
         this.pluginManager = pluginManager;
     }
 
+
     @Inject
     MonkKillerPlugin plugin;
+    @Inject
+    AutoWoodcuttingScript autoWoodcuttingScript;
 
     private final WorldArea monkArea = new WorldArea(3040, 3475, 23, 36, 0);
-    private final WorldPoint monkPoint = new WorldPoint(3052, 3491, 0);
+    public final WorldPoint monkPoint = new WorldPoint(3051, 3490, 0);
+    private boolean flag2 = false;
 
     public boolean run(MonkKillerConfig config) {
         if (mainScheduledFuture != null && !mainScheduledFuture.isCancelled() && !mainScheduledFuture.isDone()) {
@@ -59,9 +64,15 @@ public class MonkKillerScript extends Script {
         Rs2AntibanSettings.naturalMouse = true;
         Rs2AntibanSettings.simulateMistakes = true;
         Rs2AntibanSettings.antibanEnabled = true;
-        Rs2Antiban.setActivityIntensity(ActivityIntensity.LOW);
+        Rs2AntibanSettings.dynamicActivity = true;
+        Rs2Antiban.setActivityIntensity(ActivityIntensity.MODERATE);
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {
             try {
+                if (plugin.flag) return;
+                if (Microbot.getClient().getMinimapZoom() != 0) {
+                    Microbot.getClient().setMinimapZoom(0);
+                }
+
                 if (!Microbot.isLoggedIn()) {
                     Microbot.log("Not logged in, skipping tick.");
                     return;}
@@ -72,11 +83,39 @@ public class MonkKillerScript extends Script {
                     return;
                 }
 
+                if (autoWoodcuttingScript.isAboveWildernessDitch()) {
+                    autoWoodcuttingScript.crossWildernessDitch();
+                    sleep(2000,4000);
+                    autoWoodcuttingScript.waitForMovementToComplete();
+                    sleepUntil(() -> !Rs2Player.isAnimating());
+                    Rs2Walker.walkMiniMap(cabbages, 0);
+                    autoWoodcuttingScript.waitForMovementToComplete();
+                }
+
+                if (BreakHandlerScript.breakIn > 15 && flag2) {
+                    Rs2Antiban.resetAntibanSettings();
+                    Rs2AntibanSettings.naturalMouse = true;
+                Rs2AntibanSettings.simulateMistakes = true;
+                Rs2AntibanSettings.antibanEnabled = true;
+                Rs2AntibanSettings.dynamicActivity = true;
+                Rs2Antiban.setActivityIntensity(ActivityIntensity.MODERATE);
+                flag2 = false;
+                }
+
+
                 if (BreakHandlerScript.breakIn <= 60) {
                     Microbot.log("Break in less than 60 seconds, walking outside of monk's sanctuary");
-                walkTo(3051,3470,0);
-                    Microbot.log("Turn on breakhandler if this is not desired behaviour");
-                sleep(60000);} //sleep until break
+                    if (BreakHandlerScript.breakIn < 1 || !Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {Rs2Player.logout();}
+                    walkToMonkArea();
+                    sleepUntil(() -> !Rs2Player.isMoving());
+                    sleep(60000);} //sleep until break
+
+                if (BreakHandlerScript.breakIn <= 15 * 60) {
+                    Microbot.log("Break in less than 15 minutes. Running WC/FM script.");
+                    plugin.flag = true;
+                    flag2 = true;
+                    return;
+                }
 
                 if (Rs2Player.getRealSkillLevel(DEFENCE) >= config.defenseLevel()) {
                     JOptionPane.showMessageDialog(null, "The Script has Shut Down due to Defence Level reached");
@@ -87,10 +126,8 @@ public class MonkKillerScript extends Script {
                     Rs2NpcModel monk = findAvailableMonk();
                     if (monk != null) {
                         Microbot.log("monk is not null, entering attackMonk");
-                            if (!attackMonk(monk)) {
-                                Microbot.log("Failed to attack monk. Probably due to a Rs2npc.attack() filter, attacking manually");
-                                Rs2Npc.interact(monk, "attack");
-                            }
+                        if (attackMonk(monk)){Microbot.naturalMouse.moveOffScreen();}
+                        autoWoodcuttingScript.waitForMovementToComplete1();
                     } else {
                         Microbot.log("monk is null, sleeping a bit then if not under attack, logging out");
                         sleep(5000,15000);
@@ -106,6 +143,7 @@ public class MonkKillerScript extends Script {
                         Microbot.log("noHealthBar " + noHealthBar);
                         if (noHealthBar) {
                             Rs2Npc.interact(attackingMonk, "attack");
+                            Microbot.naturalMouse.moveOffScreen();
                         }
                         if (!Rs2Player.waitForXpDrop(DEFENCE, 30000) && noHealthBar) {Rs2Keyboard.enter();
                         Microbot.log("pressed enter as fall-back to stimulate auto-retaliate");};
@@ -120,6 +158,13 @@ public class MonkKillerScript extends Script {
         return true;
     }
 
+
+    public WorldPoint getRandomNearby(WorldPoint center, int radius) {
+        int dx = ThreadLocalRandom.current().nextInt(-radius, radius + 1);
+        int dy = ThreadLocalRandom.current().nextInt(-radius, radius + 1);
+        return new WorldPoint(center.getX() + dx, center.getY() + dy, center.getPlane());
+    }
+
     private boolean isInMonkArea() {
         Rs2PlayerModel localPlayer = Rs2Player.getLocalPlayer();
         if (localPlayer == null) {
@@ -129,8 +174,10 @@ public class MonkKillerScript extends Script {
         return monkArea.contains(localPlayer.getWorldLocation());
     }
 
+
     private void walkToMonkArea() {
-        walkTo(monkPoint);  // Walk to a specific point in the monk area
+        WorldPoint randomSpot = getRandomNearby(monkPoint, 2);
+        Rs2Walker.walkMiniMap(randomSpot, 0);
     }
 
     private Rs2NpcModel findAttackingMonk() {
@@ -198,14 +245,20 @@ public class MonkKillerScript extends Script {
 
         if (distance > 3) {
             Microbot.log("Monk is far, walking using minimap...");
-            Rs2Walker.walkMiniMap(monkLocation);
+            Rs2Walker.walkMiniMap(monkLocation, 0);
+            autoWoodcuttingScript.waitForMovementToComplete1();
+            if (Rs2Npc.attack(monk)) {
+                Microbot.log("Attacking monk...");
+                autoWoodcuttingScript.waitForMovementToComplete1();
+                return true;
+            }
         }
-
         // Optional: wait until close before attacking
         sleepUntil(() -> localPlayer.getWorldLocation().distanceTo(monk.getWorldLocation()) <= 3, 3000);
 
         if (Rs2Npc.attack(monk)) {
             Microbot.log("Attacking monk...");
+            autoWoodcuttingScript.waitForMovementToComplete1();
             return true;
         }
 

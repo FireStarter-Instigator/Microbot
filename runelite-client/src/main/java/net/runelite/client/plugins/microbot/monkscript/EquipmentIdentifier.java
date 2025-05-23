@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.bee;
+package net.runelite.client.plugins.microbot.monkscript;
 
 import net.runelite.client.plugins.microbot.util.player.Rs2PlayerModel;
 

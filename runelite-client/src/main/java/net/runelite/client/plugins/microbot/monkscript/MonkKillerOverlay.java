@@ -28,7 +28,7 @@ public class MonkKillerOverlay extends OverlayPanel {
             // Add a title to the overlay
             panelComponent.getChildren().add(
                     TitleComponent.builder()
-                            .text("Monk Killer v1.3.0")
+                            .text("Monk Killer v1.2.5")
                             .color(Color.GREEN)
                             .build()
             );

@@ -1,9 +1,9 @@
-package net.runelite.client.plugins.microbot.bee.MossKiller;
+package net.runelite.client.plugins.microbot.monkscript.MossKiller;
 
 import net.runelite.client.config.*;
-import net.runelite.client.plugins.microbot.bee.MossKiller.Enums.AttackStyle;
-import net.runelite.client.plugins.microbot.bee.MossKiller.Enums.CombatMode;
-import net.runelite.client.plugins.microbot.bee.MossKiller.Enums.GearEnums;
+import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.AttackStyle;
+import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.CombatMode;
+import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.GearEnums;
 
 @ConfigGroup(MossKillerConfig.configGroup)
 public interface MossKillerConfig extends Config {

@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.bee.MossKiller;
+package net.runelite.client.plugins.microbot.monkscript.MossKiller;
 
 import net.runelite.client.ui.overlay.OverlayPanel;
 import net.runelite.client.ui.overlay.OverlayPosition;

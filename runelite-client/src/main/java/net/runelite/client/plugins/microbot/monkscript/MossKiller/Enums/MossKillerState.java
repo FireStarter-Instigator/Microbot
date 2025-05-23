@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.bee.MossKiller.Enums;
+package net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums;
 
 public enum MossKillerState {
     TELEPORT,

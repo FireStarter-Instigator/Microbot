@@ -1,16 +1,18 @@
-package net.runelite.client.plugins.microbot.bee.MossKiller;
+package net.runelite.client.plugins.microbot.monkscript.MossKiller;
 
 import net.runelite.api.Client;
-import net.runelite.api.Player;
+import net.runelite.api.GameState;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
-import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
+import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
+import net.runelite.client.plugins.microbot.monkscript.MonkKillerScript;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
-import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
+import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity;
+import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.bank.enums.BankLocation;
 import net.runelite.client.plugins.microbot.util.camera.Rs2Camera;
 import net.runelite.client.plugins.microbot.util.combat.Rs2Combat;
@@ -24,7 +26,6 @@ import net.runelite.client.plugins.microbot.util.models.RS2Item;
 import net.runelite.client.plugins.microbot.util.npc.Rs2Npc;
 import net.runelite.client.plugins.microbot.util.npc.Rs2NpcModel;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
-import net.runelite.client.plugins.microbot.util.player.Rs2PlayerModel;
 import net.runelite.client.plugins.microbot.util.security.Login;
 
 import javax.inject.Inject;
@@ -38,12 +39,12 @@ import static net.runelite.api.EquipmentInventorySlot.WEAPON;
 import static net.runelite.api.ItemID.*;
 import static net.runelite.api.NpcID.MOSS_GIANT_2093;
 import static net.runelite.api.Skill.DEFENCE;
-import static net.runelite.client.plugins.microbot.bee.MossKiller.Enums.AttackStyle.MAGIC;
-import static net.runelite.client.plugins.microbot.bee.MossKiller.Enums.AttackStyle.RANGE;
+import static net.runelite.api.Skill.WOODCUTTING;
+import static net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.AttackStyle.MAGIC;
+import static net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.AttackStyle.RANGE;
 import static net.runelite.client.plugins.microbot.util.npc.Rs2Npc.getNpcs;
 import static net.runelite.client.plugins.microbot.util.walker.Rs2Walker.walkFastCanvas;
 import static net.runelite.client.plugins.microbot.util.walker.Rs2Walker.walkTo;
-import static net.runelite.api.Skill.WOODCUTTING;
 import static net.runelite.client.plugins.skillcalculator.skills.MagicAction.HIGH_LEVEL_ALCHEMY;
 
 public class WildySaferScript extends Script {
@@ -64,6 +65,9 @@ public class WildySaferScript extends Script {
     private MossKillerConfig mossKillerConfig;
 
     private static MossKillerConfig config;
+
+    @Inject
+    MonkKillerScript monkKillerScript;
 
     @Inject
     public WildySaferScript(MossKillerConfig config) {
@@ -112,6 +116,14 @@ public class WildySaferScript extends Script {
 
                 if (Rs2Inventory.contains(MOSSY_KEY)) {
                     doBankingLogic();
+                }
+
+                if (BreakHandlerScript.breakIn <= 420) {
+                    doMonkBankingLogic();
+                    walkTo(monkKillerScript.monkPoint);
+                    sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 420000);
+                    stopMossKillerPlugin();
+                    return;
                 }
 
                 //if you're at moss giants and your inventory is not prepared, prepare inventory
@@ -260,6 +272,30 @@ public class WildySaferScript extends Script {
                 System.out.println(ex.getMessage());
             }
         }, 0, 1000, TimeUnit.MILLISECONDS);
+        return true;
+    }
+
+    /**
+     * Stops the MossKiller Plugin if it's currently active.
+     *
+     * @return true if the plugin was successfully stopped, false if it was not found or not active.
+     */
+    public static boolean stopMossKillerPlugin() {
+        // Attempt to retrieve the autologin from the active plugin list
+        MossKillerPlugin mossKillerPlugin = (MossKillerPlugin) Microbot.getPluginManager().getPlugins().stream()
+                .filter(plugin -> plugin.getClass().getName().equals(MossKillerPlugin.class.getName()))
+                .findFirst()
+                .orElse(null);
+
+        Microbot.getClientThread().invokeLater(() -> {
+            try {
+                assert mossKillerPlugin != null;
+                Microbot.getPluginManager().setPluginEnabled(mossKillerPlugin, false);
+                Microbot.stopPlugin(mossKillerPlugin);
+            } catch (Exception e) {
+                Microbot.log("Error stopping plugin", e);
+            }
+        });
         return true;
     }
 
@@ -528,6 +564,65 @@ public class WildySaferScript extends Script {
 
         return false;
     }
+
+
+    private void doMonkBankingLogic() {
+
+            if (!Rs2Bank.isOpen()) {
+                Rs2Bank.walkToBank();
+                Rs2Bank.walkToBankAndUseBank();
+                if (!Rs2Bank.isOpen()) {
+                    Rs2Bank.walkToBank();
+                    Rs2Bank.walkToBankAndUseBank();
+                    sleep(2000,4000);
+                }
+                if (!Rs2Bank.openBank()) {
+                    Rs2Bank.openBank();
+                }
+            }
+
+        sleepUntil(Rs2Bank::isOpen);
+        Rs2Bank.depositAll();
+        sleepUntil(Rs2Inventory::isEmpty);
+        Rs2Bank.depositEquipment();
+        sleepUntil(Rs2Equipment::isNaked);
+
+        if (!Rs2Inventory.isEmpty()) {
+            Rs2Bank.depositAll();
+            sleepUntil(Rs2Inventory::isEmpty);
+        }
+
+        if (!Rs2Equipment.isNaked()) {
+            Rs2Bank.depositEquipment();
+            sleepUntil(Rs2Equipment::isNaked);
+        }
+
+
+        if (Rs2Player.getRealSkillLevel(DEFENCE) < 15) {Rs2Bank.withdrawX(CAKE, 14);}
+        Rs2Bank.withdrawOne(BRONZE_AXE);
+        Rs2Bank.withdrawOne(TINDERBOX);
+        Rs2Bank.withdrawAndEquip(MONKS_ROBE);
+        Rs2Bank.withdrawAndEquip(MONKS_ROBE_TOP);
+
+        if (!Rs2Inventory.contains(BRONZE_AXE)) {
+            Rs2Bank.withdrawOne(BRONZE_AXE);
+        }
+
+        if (!Rs2Inventory.contains(TINDERBOX)) {
+            Rs2Bank.withdrawOne(TINDERBOX);
+        }
+
+        if (!Rs2Equipment.isWearing(MONKS_ROBE)) {
+            Rs2Bank.withdrawAndEquip(MONKS_ROBE);
+        }
+
+        if (!Rs2Equipment.isWearing(MONKS_ROBE_TOP)) {
+            Rs2Bank.withdrawAndEquip(MONKS_ROBE_TOP);
+        }
+
+        Rs2Bank.closeBank();
+    }
+
 
     private void doBankingLogic() {
         int amuletId = config.rangedAmulet().getItemId();

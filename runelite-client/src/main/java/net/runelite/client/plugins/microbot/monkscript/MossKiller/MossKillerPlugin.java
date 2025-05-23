@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.bee.MossKiller;
+package net.runelite.client.plugins.microbot.monkscript.MossKiller;
 
 import com.google.inject.Provides;
 import lombok.Getter;
@@ -14,7 +14,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.PluginInstantiationException;
 import net.runelite.client.plugins.microbot.Microbot;
-import net.runelite.client.plugins.microbot.bee.MossKiller.Enums.CombatMode;
+import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.CombatMode;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
@@ -26,10 +26,7 @@ import javax.inject.Inject;
 import java.awt.*;
 import java.util.List;
 import java.util.*;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 import static net.runelite.api.EquipmentInventorySlot.WEAPON;
 import static net.runelite.api.GraphicID.SNARE;

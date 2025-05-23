@@ -3,7 +3,8 @@ package net.runelite.client.plugins.microbot.accountselector;
 import net.runelite.api.GameState;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
-import net.runelite.client.plugins.microbot.bee.MossKiller.MossKillerScript;
+import net.runelite.client.plugins.microbot.monkscript.MossKiller.MossKillerPlugin;
+import net.runelite.client.plugins.microbot.monkscript.MossKiller.MossKillerScript;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.util.security.Login;
 
@@ -62,4 +63,27 @@ public static void startBreakHandlerPlugin() {
         }
     });
 }
+
+    /**
+     * Starts the MossKiller Plugin if it's currently active.
+     *
+     * @return true if the plugin was successfully stopped, false if it was not found or not active.
+     */
+    public static boolean startMossKillerPlugin() {
+        // Attempt to retrieve the autologin from the active plugin list
+        MossKillerPlugin mossKillerPlugin = (MossKillerPlugin) Microbot.getPluginManager().getPlugins().stream()
+                .filter(plugin -> plugin.getClass().getName().equals(MossKillerPlugin.class.getName()))
+                .findFirst()
+                .orElse(null);
+
+        Microbot.getClientThread().invokeLater(() -> {
+            try {
+                Microbot.getPluginManager().setPluginEnabled(mossKillerPlugin, true);
+                Microbot.startPlugin(mossKillerPlugin);
+            } catch (Exception e) {
+                Microbot.log("Error stopping plugin", e);
+            }
+        });
+        return true;
+    }
 }
