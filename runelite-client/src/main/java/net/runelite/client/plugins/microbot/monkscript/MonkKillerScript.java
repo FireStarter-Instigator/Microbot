@@ -1,18 +1,25 @@
 package net.runelite.client.plugins.microbot.monkscript;
 
 import net.runelite.api.Client;
+import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Player;
+import net.runelite.api.VarPlayer;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.microbot.Microbot;
+import net.runelite.client.plugins.microbot.MossKiller.MossKillerPlugin;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
+import net.runelite.client.plugins.microbot.shortestpath.ShortestPathPlugin;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity;
+import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.camera.Rs2Camera;
+import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
+import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
 import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
 import net.runelite.client.plugins.microbot.util.npc.Rs2Npc;
 import net.runelite.client.plugins.microbot.util.npc.Rs2NpcModel;
@@ -23,13 +30,15 @@ import net.runelite.client.plugins.microbot.util.walker.Rs2Walker;
 import javax.inject.Inject;
 import javax.swing.*;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static net.runelite.api.Skill.ATTACK;
 import static net.runelite.api.Skill.DEFENCE;
-import static net.runelite.client.plugins.microbot.monkscript.AutoWoodcuttingScript.cabbages;
+import static net.runelite.api.gameval.ItemID.APPLE_PIE;
 
 public class MonkKillerScript extends Script {
 
@@ -44,7 +53,6 @@ public class MonkKillerScript extends Script {
         this.pluginManager = pluginManager;
     }
 
-
     @Inject
     MonkKillerPlugin plugin;
     @Inject
@@ -53,6 +61,7 @@ public class MonkKillerScript extends Script {
     private final WorldArea monkArea = new WorldArea(3040, 3475, 23, 36, 0);
     public final WorldPoint monkPoint = new WorldPoint(3051, 3490, 0);
     private boolean flag2 = false;
+    private int flagLogCounter = 0;
 
     public boolean run(MonkKillerConfig config) {
         if (mainScheduledFuture != null && !mainScheduledFuture.isCancelled() && !mainScheduledFuture.isDone()) {
@@ -61,6 +70,7 @@ public class MonkKillerScript extends Script {
         }
 
         Microbot.enableAutoRunOn = true;
+        Rs2Antiban.resetAntibanSettings();
         Rs2AntibanSettings.naturalMouse = true;
         Rs2AntibanSettings.simulateMistakes = true;
         Rs2AntibanSettings.antibanEnabled = true;
@@ -68,50 +78,81 @@ public class MonkKillerScript extends Script {
         Rs2Antiban.setActivityIntensity(ActivityIntensity.MODERATE);
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {
             try {
-                if (plugin.flag) return;
-                if (Microbot.getClient().getMinimapZoom() != 0) {
-                    Microbot.getClient().setMinimapZoom(0);
+                if (plugin.flag) {
+                    if (flagLogCounter % 10 == 0) {
+                        Microbot.log("plugin.flag is true");
+                    }
+                    flagLogCounter++;
+                    return;
                 }
-
+                if (Microbot.isPluginEnabled(MossKillerPlugin.class) || Microbot.mossKillerOn) {/*Microbot.log("Moss killer on");*/ return;}
                 if (!Microbot.isLoggedIn()) {
                     Microbot.log("Not logged in, skipping tick.");
                     return;}
-                if (!super.run()) {Microbot.log("super.run() returned false, skipping tick.");
+                if (!super.run()) {Microbot.log("super.run() returned false, skipping tick. monk");
                 return;}
                 if (Microbot.getClient() == null || Microbot.getClient().getLocalPlayer() == null) {
                     Microbot.log("Client or local player not ready. Skipping tick.");
                     return;
                 }
+                Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
+                if (data != null && data.isFreshie && data.freshieRoundCount < 4) {
+                    Microbot.log("Freshie detected - idling at bank this MonkKiller round: " + data.freshieRoundCount);
+                    Rs2Bank.walkToBank1();
+                    data.freshieRoundCount++;
+                    Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
+                    return;}
+                if (data != null && data.isFreshie && BreakHandlerScript.breakIn > 12 * 60) {Microbot.log("freshie, returning"); return;}
 
-                if (autoWoodcuttingScript.isAboveWildernessDitch()) {
-                    autoWoodcuttingScript.crossWildernessDitch();
-                    sleep(2000,4000);
-                    autoWoodcuttingScript.waitForMovementToComplete();
-                    sleepUntil(() -> !Rs2Player.isAnimating());
-                    Rs2Walker.walkMiniMap(cabbages, 0);
-                    autoWoodcuttingScript.waitForMovementToComplete();
+
+
+                if (plugin.superJammed) {
+                    Microbot.log("Super jammed — walking to nearest bank to recover");
+                    Microbot.status = "Unjamming";
+                    CompletableFuture
+                            .supplyAsync(Rs2Bank::getNearestBank)
+                            .thenAccept(nearestBank -> {
+                                if (nearestBank != null) {
+                                    Microbot.log("Walking to: " + nearestBank.name());
+                                    ShortestPathPlugin.walkToViaPanel(nearestBank.getWorldPoint());
+                                } else {
+                                    Microbot.log("No nearby bank found.");
+                                }
+                            })
+                            .exceptionally(ex -> {
+                                Microbot.log("Error finding nearest bank: " + ex.getMessage());
+                                return null;
+                            });
                 }
 
-                if (BreakHandlerScript.breakIn > 15 && flag2) {
+
+                if (BreakHandlerScript.breakIn > 15 * 60 && flag2) {
                     Rs2Antiban.resetAntibanSettings();
                     Rs2AntibanSettings.naturalMouse = true;
                 Rs2AntibanSettings.simulateMistakes = true;
                 Rs2AntibanSettings.antibanEnabled = true;
                 Rs2AntibanSettings.dynamicActivity = true;
+                Rs2AntibanSettings.usePlayStyle = true;
                 Rs2Antiban.setActivityIntensity(ActivityIntensity.MODERATE);
                 flag2 = false;
                 }
 
+                if (Rs2Player.getRealSkillLevel(DEFENCE) < 40 && !Rs2Inventory.contains(APPLE_PIE)) {
+                    Rs2Bank.walkToBank();
+                    Rs2Bank.openBank();
+                    Rs2Bank.withdrawX(APPLE_PIE, 6);
+                    Rs2Bank.closeBank();
+                }
 
-                if (BreakHandlerScript.breakIn <= 60) {
-                    Microbot.log("Break in less than 60 seconds, walking outside of monk's sanctuary");
+                if (BreakHandlerScript.breakIn <= 120) {
+                    Microbot.log("Break in less than 120 seconds, walking outside of monk's sanctuary");
                     if (BreakHandlerScript.breakIn < 1 || !Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {Rs2Player.logout();}
                     walkToMonkArea();
                     sleepUntil(() -> !Rs2Player.isMoving());
-                    sleep(60000);} //sleep until break
+                    sleep(120000);} //sleep until break
 
-                if (BreakHandlerScript.breakIn <= 15 * 60) {
-                    Microbot.log("Break in less than 15 minutes. Running WC/FM script.");
+                if (BreakHandlerScript.breakIn <= 12 * 60 && BreakHandlerScript.breakIn >= 2 * 60) {
+                    Microbot.log("Break in less than 12 minutes. Running WC/FM script.");
                     plugin.flag = true;
                     flag2 = true;
                     return;
@@ -126,6 +167,12 @@ public class MonkKillerScript extends Script {
                     Rs2NpcModel monk = findAvailableMonk();
                     if (monk != null) {
                         Microbot.log("monk is not null, entering attackMonk");
+                        if (Boolean.TRUE.equals(getAttackStyle())) {
+                            Rs2Equipment.unEquip(EquipmentInventorySlot.WEAPON);
+                            if (Rs2Player.getRealSkillLevel(ATTACK) > 14) {
+                                Rs2Inventory.equip("2H");
+                            }
+                        }
                         if (attackMonk(monk)){Microbot.naturalMouse.moveOffScreen();}
                         autoWoodcuttingScript.waitForMovementToComplete1();
                     } else {
@@ -174,10 +221,21 @@ public class MonkKillerScript extends Script {
         return monkArea.contains(localPlayer.getWorldLocation());
     }
 
+    private Boolean getAttackStyle() {
+        // Check current attack style
+        int attackStyle = Microbot.getClient().getVarpValue(VarPlayer.ATTACK_STYLE);
+
+        if (attackStyle == 4) {
+            return true; // Return true if attackStyle is exactly 4
+        } else if (attackStyle < 4) {
+            return false; // Return false if attackStyle is less than 4
+        }
+
+        return null; // Optional: Return null for unexpected cases
+    }
 
     private void walkToMonkArea() {
-        WorldPoint randomSpot = getRandomNearby(monkPoint, 2);
-        Rs2Walker.walkMiniMap(randomSpot, 0);
+            Rs2Walker.walkTo(monkPoint);
     }
 
     private Rs2NpcModel findAttackingMonk() {
@@ -287,7 +345,7 @@ public class MonkKillerScript extends Script {
 
     @Override
     public void shutdown() {
-      super.shutdown();
+        super.shutdown();
     }
 
 }

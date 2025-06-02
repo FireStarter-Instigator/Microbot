@@ -7,12 +7,16 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.microbot.Microbot;
+import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
+import net.runelite.client.plugins.microbot.util.player.Rs2Player;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.Text;
 
 import javax.inject.Inject;
 import java.awt.*;
@@ -54,7 +58,7 @@ public class MonkKillerPlugin extends Plugin {
         this.monkKillerScript = monkKillerScript;
     }
 
-    public boolean flag = false;
+    public volatile boolean flag = false;
 
     @Provides
     MonkKillerConfig provideConfig(ConfigManager configManager) {
@@ -65,18 +69,39 @@ public class MonkKillerPlugin extends Plugin {
     public void onGameStateChanged(GameStateChanged event) {
         if (event.getGameState() == GameState.LOGGED_IN) {
             if (mainScheduledFuture == null || mainScheduledFuture.isCancelled() || mainScheduledFuture.isDone()) {
-                Microbot.log("GameState is LOGGED_IN and script was idle. Restarting run loop...");
-                monkKillerScript.run(config); // Or call your safe wrapper to resume the script
+                if (!Rs2Player.isMoving()) {Microbot.log("GameState is LOGGED_IN and script was idle. Restarting run loop..."); monkKillerScript.run(config);}
             }
         }
     }
 
+    private int tickCount = 0;
+    public boolean superJammed = false;
+
+    @Subscribe
+    public void onGameTick(GameTick event) {
+        if (!Rs2Player.isMoving() && !Rs2Player.isAnimating()) {
+            tickCount++;
+        } else {
+            tickCount = 0;
+            superJammed = false;
+        }
+
+        if (tickCount >= 250) {
+            Microbot.log("250 ticks without moving or animating monk");
+            if (BreakHandlerScript.breakIn > 5) superJammed = true;
+        }
+    }
+
+
     @Subscribe
     public void onChatMessage(ChatMessage event) {
+        //Microbot.log("Received message: " + event.getMessage() + " | Type: " + event.getType());
         if (event.getType() == ChatMessageType.GAMEMESSAGE) {
-            String message = event.getMessage().toLowerCase();
-            if (message.equals("you can't light a fire here.")){
-                autoWoodcuttingScript.cannotLightFire = true;}
+            String message = Text.removeTags(event.getMessage()).toLowerCase();
+            if (message.contains("you can't light a fire here.")) {
+                //Microbot.log("cannot light fire registered in plugin");
+                autoWoodcuttingScript.cannotLightFire = true;
+            }
         }
     }
 
@@ -84,9 +109,17 @@ public class MonkKillerPlugin extends Plugin {
     protected void startUp() throws AWTException {
 
         Microbot.pauseAllScripts = false;
-        // Start the MonkKillerScript
+
+        new Thread(() -> {
+            try {
+                Thread.sleep(1000); // 1 second delay
+                autoWoodcuttingScript.run();
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        }).start();
+
         monkKillerScript.run(config);
-        autoWoodcuttingScript.run();
 
     }
 

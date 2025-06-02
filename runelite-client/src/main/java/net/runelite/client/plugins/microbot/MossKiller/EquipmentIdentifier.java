@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.monkscript;
+package net.runelite.client.plugins.microbot.MossKiller;
 
 import net.runelite.client.plugins.microbot.util.player.Rs2PlayerModel;
 

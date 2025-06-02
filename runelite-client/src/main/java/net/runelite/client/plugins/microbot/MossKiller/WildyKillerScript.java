@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.monkscript.MossKiller;
+package net.runelite.client.plugins.microbot.MossKiller;
 
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldArea;
@@ -8,9 +8,8 @@ import net.runelite.api.widgets.WidgetInfo;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
-import net.runelite.client.plugins.microbot.monkscript.EquipmentIdentifier;
-import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.CombatMode;
-import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.MossKillerState;
+import net.runelite.client.plugins.microbot.MossKiller.Enums.CombatMode;
+import net.runelite.client.plugins.microbot.MossKiller.Enums.MossKillerState;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
 import net.runelite.client.plugins.microbot.globval.enums.InterfaceTab;
 import net.runelite.client.plugins.microbot.shortestpath.ShortestPathPlugin;
@@ -55,7 +54,7 @@ import static net.runelite.api.EquipmentInventorySlot.WEAPON;
 import static net.runelite.api.ItemID.*;
 import static net.runelite.api.ObjectID.POOL_OF_REFRESHMENT;
 import static net.runelite.api.Skill.*;
-import static net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.CombatMode.LURE;
+import static net.runelite.client.plugins.microbot.MossKiller.Enums.CombatMode.LURE;
 import static net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity.LOW;
 import static net.runelite.client.plugins.microbot.util.player.Rs2Player.*;
 import static net.runelite.client.plugins.microbot.util.player.Rs2Pvp.getWildernessLevelFrom;

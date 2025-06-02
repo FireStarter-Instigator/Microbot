@@ -186,6 +186,7 @@ public class ShortestPathPlugin extends Plugin implements KeyListener {
         pathfinderConfig = new PathfinderConfig(map, transports, restrictions, client, config);
 
         panel = injector.getInstance(ShortestPathPanel.class);
+        setPanel(panel);
         final BufferedImage icon = ImageUtil.loadImageResource(ShortestPathPlugin.class, "panel_icon.png");
         navButton = NavigationButton.builder()
                 .tooltip("Web Walker")
@@ -211,6 +212,7 @@ public class ShortestPathPlugin extends Plugin implements KeyListener {
             overlayManager.add(debugOverlayPanel);
         }
         keyManager.registerKeyListener(this);
+
     }
 
     @Override
@@ -238,6 +240,21 @@ public class ShortestPathPlugin extends Plugin implements KeyListener {
             pathfindingExecutor = null;
         }
     }
+
+    private static ShortestPathPanel panelInstance;
+
+    public void setPanel(ShortestPathPanel panel) {
+        panelInstance = panel;
+    }
+
+    public static void walkToViaPanel(WorldPoint destination) {
+        if (panelInstance != null) {
+            panelInstance.startWalking(destination);
+        } else {
+            Microbot.log("ShortestPathPanel not initialized.");
+        }
+    }
+
 
     public void restartPathfinding(WorldPoint start, Set<WorldPoint> ends, boolean canReviveFiltered) {
         synchronized (pathfinderMutex) {

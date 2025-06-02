@@ -1,8 +1,8 @@
-package net.runelite.client.plugins.microbot.monkscript.MossKiller;
+package net.runelite.client.plugins.microbot.MossKiller;
 
 import lombok.Getter;
 import net.runelite.client.plugins.microbot.Microbot;
-import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.GearEnums;
+import net.runelite.client.plugins.microbot.MossKiller.Enums.GearEnums;
 import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 

@@ -3,8 +3,10 @@ package net.runelite.client.plugins.microbot.breakhandler;
 import lombok.Getter;
 import lombok.Setter;
 import net.runelite.api.GameState;
+import net.runelite.api.Skill;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
+import net.runelite.client.plugins.microbot.accountselector.AutoLoginScript;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.math.Rs2Random;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
@@ -132,21 +134,32 @@ public class BreakHandlerScript extends Script {
             return;
         }
 
-        breakDuration = Rs2Random.between(config.breakDurationStart() * 60, config.breakDurationEnd() * 60);
+        breakDuration = 0;
 
         if (config.logoutAfterBreak()) {
             Rs2Player.logout();
-        }
+            Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
+            if (data != null && data.isOnline && data.loginTime != -1) {
+                long sessionDelta = System.currentTimeMillis() - data.loginTime;
+                data.totalLoginTime += sessionDelta;
 
-        sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60000);
-        if (!Microbot.activate2ndAccount) {
-            Microbot.activate2ndAccount = true;
-            Microbot.guard2ndSession = true;
-        } else {
-            Microbot.activate2ndAccount = false;
-            Microbot.guard2ndSession = false;
+                Microbot.log("Adding " + sessionDelta + "ms to total for account " + Microbot.activeAccountIndex);
+
+                data.loginTime = -1;  // So next login is treated as a fresh session segment
+                data.isOnline = false;
+                data.currentDefXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE);
+            }
+
+
+
+            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 10000);
         }
-        }
+            // Cycle to the next account (0->1->2->3->4->5->6->7->8->9->10->11->12->0)
+        Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 12;
+
+        Microbot.log("Switching to account " + (Microbot.activeAccountIndex + 1));
+        AutoLoginScript.stopBreakHandlerPlugin();
+    }
 
     @Override
     public void shutdown() {

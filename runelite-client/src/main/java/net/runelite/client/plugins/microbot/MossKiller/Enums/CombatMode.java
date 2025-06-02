@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums;
+package net.runelite.client.plugins.microbot.MossKiller.Enums;
 
 public enum CombatMode {
     FLEE,

@@ -87,7 +87,7 @@ public abstract class Script extends Global implements IScript {
             return true;
 
         // Add a small delay to ensure the client has fully loaded
-        if (Microbot.getLoginTime().toSeconds() > 5) {
+        if (Microbot.getLoginTime().toSeconds() > 1) {
             if (Microbot.getBlockingEventManager().shouldBlockAndProcess()) {
                 // A blocking event was found & is executing
                 return false;

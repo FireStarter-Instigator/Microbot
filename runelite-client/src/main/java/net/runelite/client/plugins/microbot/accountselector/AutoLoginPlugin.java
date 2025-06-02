@@ -12,6 +12,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.util.mouse.VirtualMouse;
+import net.runelite.client.ui.overlay.OverlayManager;
 
 import javax.inject.Inject;
 import java.awt.*;
@@ -36,6 +37,16 @@ public class AutoLoginPlugin extends Plugin {
     WorldService worldService;
     @Inject
     AutoLoginScript accountSelectorScript;
+    @Inject
+    private OverlayManager overlayManager;
+    @Inject
+    AccountTrackerOverlay accountTrackerOverlay;
+    private long startTimeMillis;
+
+    public long getUptimeMillis() {
+        return System.currentTimeMillis() - startTimeMillis;
+    }
+
 
     @Inject
     AutoLoginConfig autoLoginConfig;
@@ -54,9 +65,15 @@ public class AutoLoginPlugin extends Plugin {
         Microbot.setProfileManager(profileManager);
         Microbot.setWorldService(worldService);
         accountSelectorScript.run(autoLoginConfig);
+        if (overlayManager != null) {
+            overlayManager.add(accountTrackerOverlay);
+        }
+        startTimeMillis = System.currentTimeMillis();
+
     }
 
     protected void shutDown() {
+        overlayManager.remove(accountTrackerOverlay);
         accountSelectorScript.shutdown();
     }
 

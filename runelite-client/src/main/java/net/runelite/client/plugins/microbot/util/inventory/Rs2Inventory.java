@@ -33,7 +33,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static net.runelite.client.plugins.microbot.Microbot.log;
 import static net.runelite.client.plugins.microbot.util.Global.*;
 
 public class Rs2Inventory {
@@ -2543,6 +2542,31 @@ public class Rs2Inventory {
             return false;
         }
         Microbot.getNaturalMouse().moveTo(point.getX(), point.getY());
+        sleep(100,300);
+        Microbot.getMouse().click();
+        sleepUntil(Rs2Inventory::isItemSelected);
+
+        return true;
+    }
+
+    // hover over item in inventory
+    public static boolean hover1(Rs2ItemModel item) {
+        Rs2Tab.switchToInventoryTab();
+        if (item == null) return false;
+        if (!Rs2AntibanSettings.naturalMouse) {
+            if(Rs2AntibanSettings.devDebug)
+                Microbot.log("Natural mouse is not enabled, can't hover");
+            return false;
+        }
+        Point point = Rs2UiHelper.getClickingPoint(itemBounds(item), true);
+        // if the point is 1,1 then the object is not on screen and we should return false
+        if (point.getX() == 1 && point.getY() == 1) {
+            return false;
+        }
+        Microbot.getNaturalMouse().moveTo(point.getX(), point.getY());
+        sleep(100,300);
+        Microbot.getMouse().click();
+
         return true;
     }
 }

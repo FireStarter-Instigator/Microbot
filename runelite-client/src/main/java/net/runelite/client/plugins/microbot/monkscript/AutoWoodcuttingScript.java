@@ -3,29 +3,36 @@ package net.runelite.client.plugins.microbot.monkscript;
 import net.runelite.api.AnimationID;
 import net.runelite.api.GameObject;
 import net.runelite.api.Skill;
+import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
+import net.runelite.client.plugins.microbot.MossKiller.MossKillerPlugin;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
+import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.gameobject.Rs2GameObject;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
+import net.runelite.client.plugins.microbot.util.inventory.Rs2ItemModel;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
 import net.runelite.client.plugins.microbot.util.tile.Rs2Tile;
 import net.runelite.client.plugins.microbot.util.walker.Rs2Walker;
-import net.runelite.client.plugins.microbot.util.widget.Rs2Widget;
 
 import javax.inject.Inject;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import static net.runelite.api.gameval.ItemID.LOGS;
-import static net.runelite.api.gameval.ItemID.OAK_LOGS;
+import static net.runelite.api.ItemID.BRONZE_AXE;
+import static net.runelite.api.ItemID.MITHRIL_AXE;
+import static net.runelite.api.Skill.WOODCUTTING;
+import static net.runelite.api.gameval.ItemID.*;
 import static net.runelite.client.plugins.microbot.monkscript.enums.WoodcuttingTree.OAK;
 import static net.runelite.client.plugins.microbot.monkscript.enums.WoodcuttingTree.TREE;
 
@@ -40,13 +47,15 @@ public class AutoWoodcuttingScript extends Script {
 
     @Inject
     MonkKillerPlugin plugin;
+    @Inject
+    MonkKillerScript monkKillerScript;
     public static String version = "1.6.4";
     public volatile boolean cannotLightFire = false;
     State state = State.WOODCUTTING;
-    public static final WorldPoint cabbages = new WorldPoint(3052, 3497, 0);
-    private static final WorldPoint insidewild = new WorldPoint(3046, 3523, 0);
-    private static final WorldPoint outsidewild = new WorldPoint(3048, 3514, 0);
+    private final WorldArea wcArea = new WorldArea(2994, 3518, 46, 32, 0);
+    private static final WorldPoint newWcArea = new WorldPoint(3014, 3531,0);
     private boolean firstrun = false;
+    private boolean flag3 = false;
     public boolean run() {
         Rs2Antiban.resetAntibanSettings();
         Rs2Antiban.antibanSetupTemplates.applyWoodcuttingSetup();
@@ -59,61 +68,62 @@ public class AutoWoodcuttingScript extends Script {
                 if (!plugin.flag) return;
                 if (!Microbot.isLoggedIn()) return;
                 if (!super.run()) return;
-
-                if (Rs2Widget.enterWilderness()) {
-                    sleepUntil(Rs2Player::isAnimating);
+                if (Microbot.isPluginEnabled(MossKillerPlugin.class)) return;
+                if (BreakHandlerScript.breakIn > 12 * 60) {if (plugin.superJammed){Microbot.log("setting plugin.flag to false"); plugin.flag = false;} return;}
+                if (!Rs2Inventory.contains(TINDERBOX)) {
+                    Rs2Bank.walkToBank();
+                    if(!Rs2Bank.openBank()) {
+                        Rs2Bank.openBank();
+                    }
+                    Rs2Bank.isOpen();
+                    Rs2Bank.depositAll();
+                    if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {Rs2Bank.withdrawOne(MITHRIL_AXE);
+                    } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
+                    Rs2Bank.withdrawOne(TINDERBOX);
+                    Rs2Bank.closeBank();
+                    Rs2Walker.walkTo(newWcArea); //wc area
                 }
 
-                if (BreakHandlerScript.breakIn < 60) {
-                    Microbot.log("break in less than 60 seconds in autowc");
-
-                    // Check if player is above y=3522 (likely at the wilderness ditch)
-                    if (isAboveWildernessDitch()) {
-                        crossWildernessDitch();
-                        sleep(2000,4000);
-                    }
-                    Rs2Walker.walkMiniMap(cabbages, 0);
-                    waitForMovementToComplete();
+                if (BreakHandlerScript.breakIn < 120) {
+                    Microbot.log("break in less than 120 seconds in autowc");
+                    Rs2Walker.walkTo(monkKillerScript.monkPoint, 0);
                     firstrun = false;
                     Rs2Antiban.resetAntibanSettings();
+                    Microbot.log("plugin.flag currently is: " + plugin.flag);
                     plugin.flag = false;
+                    Microbot.log("plugin.flag is now set to: " + plugin.flag);
                     return;
                     }
 
                 if (Rs2AntibanSettings.actionCooldownActive) return;
 
-                if (!firstrun) {
+                if (!firstrun && BreakHandlerScript.breakIn > 120) {
                     Microbot.log("here at first run in auto wc");
                     Rs2Antiban.antibanSetupTemplates.applyWoodcuttingSetup();
                     Rs2AntibanSettings.dynamicActivity = true;
                     Rs2AntibanSettings.dynamicIntensity = true;
-                    Rs2Walker.walkMiniMap(cabbages,0);
-                    sleepUntil(Rs2Player::isMoving, 15000);
-                    sleepUntil(() -> !Rs2Player.isMoving(), 25000);
-                    Rs2Walker.walkMiniMap(outsidewild,0);
-                    sleepUntil(Rs2Player::isMoving, 15000);
-                    sleep(2000,4000);
-                    sleepUntil(() -> !Rs2Player.isMoving(), 25000);
-                    sleep(2000,4000);
-                    Rs2GameObject.interact(23271);
-                    sleep(2000,4000);
-                    sleepUntil(() -> !Rs2Player.isMoving(), 25000);
-                    sleepUntil(() -> !Rs2Player.isAnimating(), 25000);
-                    if (Rs2Widget.enterWilderness()) {
-                        sleepUntil(Rs2Player::isAnimating);
-                    }
-                    sleepUntil(() -> !Rs2Player.isMoving(), 25000);
+                    Rs2Walker.walkTo(newWcArea); //wc area
                     firstrun = true;
+                    return;
                 }
-                
+
                 if (!Rs2Inventory.hasItem("axe")) {
                     if (!Rs2Equipment.hasEquippedContains("axe")) {
-                        Microbot.showMessage("Unable to find axe in inventory/equipped");
-                        shutdown();
+                        Rs2Bank.walkToBank1();
+                        Rs2Bank.openBank1();
+                        sleep(4000,6000);
+                        if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {if (Rs2Bank.hasItem(MITHRIL_AXE)) Rs2Bank.withdrawOne(MITHRIL_AXE); else {Rs2Bank.withdrawOne(BRONZE_AXE);}
+                        } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
+                        sleep(2000);
+                        Rs2Bank.closeBank();
+                        if (Rs2Inventory.hasItem("axe")) Rs2Walker.walkTo(newWcArea);
                         return;
                     }
                 }
-                if (state != State.RESETTING && (Rs2Player.isMoving() || Rs2Player.isAnimating() || Microbot.pauseAllScripts))
+
+                if (!wcArea.contains(Rs2Player.getWorldLocation()) && BreakHandlerScript.breakIn > 120) {Rs2Walker.walkTo(newWcArea);}
+
+                if (state != State.RESETTING && (Rs2Player.isMoving() || Rs2Player.isAnimating() || Microbot.pauseAllScripts) || BreakHandlerScript.breakIn < 120)
                     return;
 
                 if (Rs2AntibanSettings.actionCooldownActive)
@@ -121,11 +131,13 @@ public class AutoWoodcuttingScript extends Script {
 
                 switch (state) {
                     case WOODCUTTING:
-                        if (Rs2Inventory.isFull()) {
+
+                        if (Rs2Inventory.hasItemAmount(LOGS, 14) || Rs2Inventory.hasItemAmount(OAK_LOGS, 14)
+                        || (Rs2Inventory.hasItem(LOGS) && Rs2Player.getRealSkillLevel(WOODCUTTING) > 14)) {
                             state = State.RESETTING;
                             return;
                         }
-                        initialPlayerLocation = insidewild;
+                        initialPlayerLocation = newWcArea;
 
                         GameObject tree = Rs2GameObject.findReachableObject(TREE.getName(), true, 12, getInitialPlayerLocation(), false,TREE.getAction());
                         GameObject tree2 = Rs2GameObject.findReachableObject(OAK.getName(), true, 12, getInitialPlayerLocation(), false,OAK.getAction());
@@ -162,27 +174,72 @@ public class AutoWoodcuttingScript extends Script {
 
     }
 
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+
     private void burnLog() {
         WorldPoint fireSpot;
-        if ((Rs2Player.isStandingOnGameObject() || cannotLightFire) && !Rs2Player.isAnimating()) {
-            fireSpot = fireSpot(1);
-            Rs2Walker.walkFastCanvas(fireSpot);
-            cannotLightFire = false;
-        }
+
         if (!isFiremake()) {
-            Rs2Inventory.waitForInventoryChanges(() -> {
-                if (Microbot.getClient().getRealSkillLevel(Skill.WOODCUTTING) < 15 && !Rs2Inventory.contains(LOGS)) {state = State.WOODCUTTING; return;}
-                if (Microbot.getClient().getRealSkillLevel(Skill.WOODCUTTING) > 14 && !Rs2Inventory.contains(OAK_LOGS)) {state = State.WOODCUTTING; return;}
-                Rs2Inventory.use("tinderbox");
-                sleepUntil(Rs2Inventory::isItemSelected);
-                if (Microbot.getClient().getRealSkillLevel(Skill.WOODCUTTING) < 15 || Rs2Inventory.contains(LOGS)) Rs2Inventory.interact(LOGS); else
-                if (Microbot.getClient().getRealSkillLevel(Skill.WOODCUTTING) > 14 && Rs2Inventory.contains(OAK_LOGS)) Rs2Inventory.interact(OAK_LOGS);
-            }, 300, 100);
+            boolean hasOakLogs = Rs2Inventory.contains(OAK_LOGS);
+            boolean hasNormalLogs = Rs2Inventory.contains(LOGS);
+
+            if (!hasOakLogs && !hasNormalLogs) {
+                state = State.WOODCUTTING;
+                return;
+            }
+
+                if (!plugin.superJammed && !flag3) {
+
+                    if (!Rs2Player.isAnimating()) {
+                        // Try primary method
+                        Rs2Inventory.use(TINDERBOX);
+                        sleepUntil(Rs2Inventory::isItemSelected);
+
+                        // Interact with logs
+                        if (hasOakLogs) {
+                            Rs2Inventory.interact(OAK_LOGS);
+                        } else {
+                            Rs2Inventory.interact(LOGS);
+                        }
+                    }
+                } else {
+                    if (!flag3) {
+                        flag3 = true;
+                    }
+
+                    Rs2ItemModel tinderbox = Rs2Inventory.get(TINDERBOX);
+                    Rs2ItemModel oaklogs = Rs2Inventory.get(OAK_LOGS);
+                    Rs2ItemModel logs = Rs2Inventory.get(LOGS);
+                    if (tinderbox != null) {
+                        Rs2Inventory.hover(tinderbox);
+
+                        if (hasOakLogs) {
+                            Rs2Inventory.hover1(oaklogs);
+                        } else {
+                            Rs2Inventory.hover1(logs);
+                        }
+                    }
+                }
+            // Standard post-lighting logic
+            sleepUntil(() -> !isFiremake());
+
+            if (!isFiremake()) {
+                sleepUntil(() -> cannotLightFire, 1500);
+            }
+            // Move if standing on fire or failed previously
+            if ((Rs2Player.isStandingOnGameObject() || cannotLightFire) && !Rs2Player.isAnimating()) {
+                fireSpot = fireSpot(1);
+                Rs2Walker.walkFastCanvas(fireSpot);
+                cannotLightFire = false;
+            }
+            if (!cannotLightFire && isFiremake()) {
+                sleepUntil(() -> Rs2Player.waitForXpDrop(Skill.FIREMAKING, 40000), 40000);
+            }
+
         }
-        sleepUntil(() -> !isFiremake());
-        if (!isFiremake()) {sleepUntil(() -> cannotLightFire, 1500);}
-        if (!cannotLightFire && isFiremake()) {sleepUntil(() -> Rs2Player.waitForXpDrop(Skill.FIREMAKING, 40000), 40000);}
+
     }
+
 
     private WorldPoint fireSpot(int distance) {
         List<WorldPoint> worldPoints = Rs2Tile.getWalkableTilesAroundPlayer(distance);
@@ -209,42 +266,13 @@ public class AutoWoodcuttingScript extends Script {
         return fireSpot(distance + 1);
     }
 
-    public boolean isAboveWildernessDitch() {
-        return Rs2Player.getLocalPlayer().getWorldLocation().getY() > 3522;
-    }
-
-    public void crossWildernessDitch() {
-        Rs2GameObject.interact(23271);
-        sleepUntil(Rs2Player::isMoving, 15000);
-        sleepUntil(() -> !Rs2Player.isMoving(), 25000);
-        if (Rs2Widget.enterWilderness()) {
-            sleepUntil(Rs2Player::isAnimating);
-        }
-    }
-
     public void waitForMovementToComplete1() {
         sleepUntil(() -> !Rs2Player.isMoving(), 25000);
-    }
-
-    public void waitForMovementToComplete() {
-        sleepUntil(() -> !Rs2Player.isAnimating(), 25000);
-    }
-
-    private void attemptEnterWilderness() {
-        if (Rs2Widget.enterWilderness()) {
-            sleepUntil(Rs2Player::isAnimating);
-        }
     }
 
     private boolean isFiremake() {
         if (cannotLightFire) return false;
         return Rs2Player.isAnimating(1800) && Rs2Player.getLastAnimationID() == AnimationID.FIREMAKING;
-    }
-
-    private void walkBack() {
-        Rs2Walker.walkMiniMap(insidewild, 0);
-        sleep(1500);
-        sleepUntil(() -> !Rs2Player.isMoving());
     }
 
     @Override

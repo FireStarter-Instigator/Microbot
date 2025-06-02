@@ -1,8 +1,9 @@
-package net.runelite.client.plugins.microbot.monkscript.MossKiller;
+package net.runelite.client.plugins.microbot.MossKiller;
 
 import com.google.inject.Provides;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Deque;
 import net.runelite.api.*;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
@@ -14,7 +15,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.PluginInstantiationException;
 import net.runelite.client.plugins.microbot.Microbot;
-import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.CombatMode;
+import net.runelite.client.plugins.microbot.MossKiller.Enums.CombatMode;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
@@ -86,13 +87,7 @@ public class MossKillerPlugin extends Plugin {
     private boolean useMelee = false;
     private boolean useRange = false;
 
-
     private int consecutiveHitsplatsMain = 0;
-    private int consecutiveHitsplatsSafeSpot1 = 0;
-    private long lastHitsplatTimeMain = 0;
-    private long lastHitsplatTimeSafeSpot1 = 0;
-    private static final long CONSECUTIVE_HITSPLAT_TIMEOUT = 3000; //
-
     private boolean runeScimitar = false;
 
     private final Object targetLock = new Object();
@@ -103,17 +98,19 @@ public class MossKillerPlugin extends Plugin {
     @Getter
     private boolean defensive;
 
+    private int projectileCount = 0;
+    public boolean windStrikeflag = false;
+
     @Getter
     private boolean superNullTarget = false;
 
     private boolean isJammed;
-    @Getter
     private boolean superJammed;
 
     private boolean hitsplatIsTheirs = false;
 
     private int hitsplatSetTick = -1; // Initialize to an invalid tick value
-
+    private long lastHitsplatTimeMain = 0;
     // Tracks the nearby player condition
     private boolean isPlayerNearby = false;
 
@@ -136,6 +133,7 @@ public class MossKillerPlugin extends Plugin {
         }
         if (config.wildySafer() && !config.wildy()) {
             wildySaferScript.run(config);
+            wildySaferScript.handleAsynchWalk("Start-up");
             System.out.println("running wildy safer script");
         }
     }
@@ -152,6 +150,33 @@ public class MossKillerPlugin extends Plugin {
             System.out.println("Target set to: " + (target != null ? target.getName() : "null"));
         }
     }
+    @Getter
+    private int mossyKeyCounter = 0;
+    private long lastMossyKeyTime = 0;
+    private static final long MOSSY_KEY_COOLDOWN = 30000; // 30 seconds in milliseconds
+
+    public void incrementMossyKeyCounter() {
+        long currentTime = System.currentTimeMillis();
+
+        // Check if enough time has passed since last increment
+        if (currentTime - lastMossyKeyTime >= MOSSY_KEY_COOLDOWN) {
+            mossyKeyCounter++;
+            lastMossyKeyTime = currentTime;
+            Microbot.log("Mossy key picked up! Total: " + mossyKeyCounter);
+        } else {
+            long remainingCooldown = (MOSSY_KEY_COOLDOWN - (currentTime - lastMossyKeyTime)) / 1000;
+            Microbot.log("Mossy key cooldown active. " + remainingCooldown + " seconds remaining.");
+        }
+    }
+
+    @Subscribe
+    public void onMenuOptionClicked(MenuOptionClicked event) {
+        if (event.getMenuOption().equals("Take") &&
+                event.getMenuTarget().contains("Mossy key")) {
+            incrementMossyKeyCounter(); // Remove the duplicate log from here
+        }
+    }
+
 
     @Subscribe
     public void onActorDeath(ActorDeath actorDeath) {
@@ -203,8 +228,7 @@ public class MossKillerPlugin extends Plugin {
     public void onGameStateChanged(GameStateChanged event) {
         if (event.getGameState() == GameState.LOGGED_IN && config.wildySafer()) {
             if (mainScheduledFuture == null || mainScheduledFuture.isCancelled() || mainScheduledFuture.isDone()) {
-                Microbot.log("GameState is LOGGED_IN and script was idle. Restarting run loop...");
-                wildySaferScript.run(config); // Or call your safe wrapper to resume the script
+                if (!Rs2Player.isMoving()) { Microbot.log("GameState is LOGGED_IN and script was idle. Restarting run loop..."); wildySaferScript.run(config);}
             }
         }
     }
@@ -278,6 +302,10 @@ public class MossKillerPlugin extends Plugin {
 
     public boolean playerJammed() {
         return isJammed;
+    }
+
+    public boolean isSuperJammed() {
+        return superJammed;
     }
 
     public void resetWorldHopFlag() {
@@ -377,6 +405,7 @@ public class MossKillerPlugin extends Plugin {
             }
 
             if (config.combatMode() == CombatMode.FIGHT) {
+                //note to self - this is where target is set
                 trackAttackers();
             }
 
@@ -393,11 +422,10 @@ public class MossKillerPlugin extends Plugin {
             } else {
                 superNullTarget = false;
             }
-
         }
 
         if (config.wildy() || config.wildySafer()) {
-            if (!Rs2Player.isMoving()) {
+            if (!Rs2Player.isMoving() && !Rs2Player.isAnimating()) {
                 tickCount++;
 
                 if (tickCount >= 50) {
@@ -405,6 +433,7 @@ public class MossKillerPlugin extends Plugin {
                 }
 
                 if (tickCount >= 500) {
+                    Microbot.log("500 ticks without moving or animating");
                     superJammed = true;
                 }
 
@@ -413,6 +442,10 @@ public class MossKillerPlugin extends Plugin {
                 isJammed = false;
                 superJammed = false;
             }
+        }
+
+        if (config.wildySafer() && !windStrikeflag) {
+            checkProjectiles();
         }
 
         if (!config.wildy() && !config.wildySafer()) {
@@ -424,10 +457,53 @@ public class MossKillerPlugin extends Plugin {
             }
         }
 
-        //if (config.wildySafer() && !wildySaferScript.fired) {
-          //  wildySaferScript.checkCombatAndRunToBank();
-        //}
+        /// reserved for wildysafer anti-pk logic ///
+
+        /*if (config.wildySafer()
+                && !wildySaferScript.fired
+                && Rs2Player.getWorldLocation().getY() > 3700
+                && Rs2Player.getPlayersInCombatLevelRange() != null) {
+            wildySaferScript.checkCombatAndRunToBank();
+        }*/
     }
+
+    public void checkProjectiles()
+    {
+        if (projectileCount > 10)
+        {
+            // Stop processing after 10 detections
+            return;
+        }
+
+        Player localPlayer = Rs2Player.getLocalPlayer();
+        if (localPlayer == null)
+            return;
+
+        WorldView worldView = Microbot.getClient().getWorldView(-1);
+        if (worldView == null)
+            return;
+
+        LocalPoint playerPos = localPlayer.getLocalLocation();
+
+        Deque<Projectile> projectiles = worldView.getProjectiles();
+        for (Projectile projectile : projectiles)
+        {
+            if (projectile == null)
+                continue;
+
+            if (projectile.getId() == 91)
+            {
+                LocalPoint start = new LocalPoint(projectile.getX1(), projectile.getY1());
+                if (start.equals(playerPos))
+                {
+                    windStrikeflag = true;
+                    projectileCount++;
+                    break;
+                }
+            }
+        }
+    }
+
 
     public NPC findBryophyta() {
         return client.getNpcs().stream()
@@ -448,6 +524,7 @@ public class MossKillerPlugin extends Plugin {
             return bryophyta.getWorldLocation();
         }
     }
+
 
     private void trackAttackers() {
         Player localPlayer = Microbot.getClient().getLocalPlayer();
@@ -499,7 +576,7 @@ public class MossKillerPlugin extends Plugin {
                         && !WildyKillerScript.CORRIDOR.contains(Rs2Player.getWorldLocation()))) {
 
                     int currentCount = attackerTickMap.getOrDefault(player, 0);
-                    attackerTickMap.put(player, currentCount + 1);
+                    attackerTickMap.put(player, currentCount + 3);
                     System.out.println("Player " + player.getName() + " tick count increased to: " + (currentCount + 1));
                 }
             }
@@ -508,7 +585,7 @@ public class MossKillerPlugin extends Plugin {
         // Create a copy of the entry set to avoid concurrent modification
         List<Map.Entry<Rs2PlayerModel, Integer>> entries = new ArrayList<>(attackerTickMap.entrySet());
 
-        // Process each entry - similar to your original logic
+        // Process each entry
         for (Map.Entry<Rs2PlayerModel, Integer> entry : entries) {
             Rs2PlayerModel player = entry.getKey();
             int tickCount = entry.getValue();
@@ -517,28 +594,28 @@ public class MossKillerPlugin extends Plugin {
 
             // Increment tick count if the player is interacting and performing combat animation
             if (player.getInteracting() == localPlayer && !isNonCombatAnimation(player)) {
-                tickCount += 1;
+                tickCount += 2;
                 attackerTickMap.put(player, tickCount);
                 System.out.println(player.getName() + " in combat with us, ticks now: " + tickCount);
             }
 
             // Increment tick count if the player is interacting and their hitsplat is applied to you
             if (player.getInteracting() == localPlayer && hitsplatIsTheirs()) {
-                tickCount += 1;
+                tickCount += 3;
                 attackerTickMap.put(player, tickCount);
                 System.out.println(player.getName() + " hitsplat applied, ticks now: " + tickCount);
             }
 
-            // If the player is no longer interacting, decrease their tick count - keeping your original formula
+            // If the player is no longer interacting, decrease their tick count
             if (player.getInteracting() != localPlayer && player.getAnimation() != 829) {
-                tickCount = Math.max(0, tickCount - 2);
+                tickCount = Math.max(0, tickCount - 1);
                 attackerTickMap.put(player, tickCount);
                 System.out.println(player.getName() + " no longer interacting, ticks now: " + tickCount);
             }
 
             // If player no longer interacting and doing non-combat anim
             if (player.getInteracting() != localPlayer && isNonCombatAnimation(player) && player.getAnimation() != 829) {
-                tickCount = Math.max(0, tickCount - 2);
+                tickCount = Math.max(0, tickCount - 1);
                 attackerTickMap.put(player, tickCount);
                 System.out.println(player.getName() + " non-combat animation, ticks now: " + tickCount);
             }
@@ -548,7 +625,7 @@ public class MossKillerPlugin extends Plugin {
             // If tick count is >= MIN_TICKS_TO_TRACK, they become your target
             if (tickCount >= MIN_TICKS_TO_TRACK) {
                 currentTarget = player;
-                System.out.println("Setting target to: " + player.getName() + " with ticks: " + tickCount);
+                Microbot.log("Setting target to: " + player.getName() + " with ticks: " + tickCount);
                 break;
             }
 
@@ -556,7 +633,7 @@ public class MossKillerPlugin extends Plugin {
             if (tickCount == 0) {
                 attackerTickMap.remove(player);
                 Microbot.log("Removing " + player.getName() + " from map due to 0 ticks");
-                if (currentTarget == player) {
+                if (Objects.equals(currentTarget.getPlayer().getName(), player.getPlayer().getName()) && currentTarget.getCombatLevel() < 88) {
                     resetTarget();
                     if (Rs2Player.getWorldLocation().getY() > 3675) wildyKillerScript.handleAsynchWalk("Twenty Wild"); Microbot.log("target has been reset, going twenty wild for safety");
                     Microbot.log("Resetting target since it was " + player.getName());
@@ -575,10 +652,10 @@ public class MossKillerPlugin extends Plugin {
             }
 
             if (currentTarget.isDead() || !targetInList) {
-                System.out.println("Target is dead or not found, resetting target");
+                Microbot.log("Target is dead or not found, resetting target");
                 resetTarget();
             } else {
-                System.out.println("Current target remains: " + currentTarget.getName());
+                Microbot.log("Current target remains: " + currentTarget.getName());
             }
         }
     }
@@ -781,6 +858,7 @@ public class MossKillerPlugin extends Plugin {
         wildyKillerScript.shutdown();
         wildySaferScript.shutdown();
         preparingForShutdown = false;
+        projectileCount = 0;
         overlayManager.remove(mossKillerOverlay);
     }
 }

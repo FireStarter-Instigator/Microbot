@@ -15,7 +15,6 @@ import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2ItemModel;
 import net.runelite.client.plugins.microbot.util.inventory.RunePouch;
-import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
 import net.runelite.client.plugins.microbot.util.math.Rs2Random;
 import net.runelite.client.plugins.microbot.util.menu.NewMenuEntry;
 import net.runelite.client.plugins.microbot.util.misc.Rs2UiHelper;
@@ -30,7 +29,6 @@ import net.runelite.client.plugins.skillcalculator.skills.MagicAction;
 import org.apache.commons.lang3.NotImplementedException;
 
 import java.awt.*;
-import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -290,21 +288,28 @@ public class Rs2Magic {
     }
 
     private static void alch(Widget alch, Rs2ItemModel item, int sleepMin, int sleepMax) {
-        if (alch == null) return;
-        Point point = new Point((int) alch.getBounds().getCenterX(), (int) alch.getBounds().getCenterY());
-        sleepUntil(() -> Microbot.getClientThread().runOnClientThreadOptional(() -> Rs2Tab.getCurrentTab() == InterfaceTab.MAGIC).orElse(false), 5000);
+        if (alch == null || item == null) return;
+        Microbot.status = "Alching " + item.name;
+
+        // Click the alch spell (assume we're in the magic tab)
+        Point spellPoint = new Point((int) alch.getBounds().getCenterX(), (int) alch.getBounds().getCenterY());
+        sleepUntil(() -> Rs2Tab.getCurrentTab() == InterfaceTab.MAGIC, 5000);
         sleep(sleepMin, sleepMax);
-        Microbot.getMouse().click(point);
-        sleepUntil(() -> Microbot.getClientThread().runOnClientThreadOptional(() -> Rs2Tab.getCurrentTab() == InterfaceTab.INVENTORY).orElse(false), 5000);
+        Microbot.getMouse().click(spellPoint);
+
+        // Wait for inventory to be active after clicking alch
+        sleepUntil(() -> Rs2Tab.getCurrentTab() == InterfaceTab.INVENTORY, 5000);
         sleep(sleepMin, sleepMax);
-        if (item == null) {
-            Microbot.status = "Alching x: " + point.getX() + " y: " + point.getY();
-            Microbot.getMouse().click(point);
+
+        // Hover the item
+        boolean hovered = Rs2Inventory.hover1(item);
+
+        if (hovered) {
+            Microbot.log("succesful hover execution"); // click the hovered item
         } else {
-            Microbot.status = "Alching " + item.name;
-            Rs2Inventory.interact(item, "cast");
-        }
+            Microbot.log("unsuccesful hover execution");        }
     }
+
 
     private static void superHeat(Widget superheat, Rs2ItemModel item, int sleepMin, int sleepMax) {
         if (superheat == null) return;

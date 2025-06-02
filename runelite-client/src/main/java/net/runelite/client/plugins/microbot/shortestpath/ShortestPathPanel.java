@@ -46,7 +46,7 @@ public class ShortestPathPanel extends PluginPanel {
     private JComboBox<SpecialHuntingAreas> specialHuntingAreasJComboBox;
 
     @Inject
-    private ShortestPathPanel(ShortestPathPlugin plugin) {
+    ShortestPathPanel(ShortestPathPlugin plugin) {
         super();
         this.plugin = plugin;
 
@@ -483,7 +483,7 @@ public class ShortestPathPanel extends PluginPanel {
         }
     }
 
-    private void startWalking(WorldPoint point) {
+    void startWalking(WorldPoint point) {
         Microbot.log("Web walking starting. Traveling to Custom Location (" + point.getX() + ", " + point.getY() + ", " + point.getPlane() + ").");
         plugin.getShortestPathScript().setTriggerWalker(point);
     }

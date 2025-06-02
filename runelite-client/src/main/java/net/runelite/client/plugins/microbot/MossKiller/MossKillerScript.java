@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.monkscript.MossKiller;
+package net.runelite.client.plugins.microbot.MossKiller;
 
 import com.google.inject.Inject;
 import net.runelite.api.Client;
@@ -8,7 +8,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.accountselector.AutoLoginPlugin;
-import net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums.MossKillerState;
+import net.runelite.client.plugins.microbot.MossKiller.Enums.MossKillerState;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;

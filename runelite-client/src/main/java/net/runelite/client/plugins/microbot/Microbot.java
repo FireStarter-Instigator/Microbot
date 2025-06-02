@@ -69,7 +69,7 @@ public class Microbot {
     //If the version is the same as the current version we do not download the latest .jar
     //Resulting in a faster startup
     /**
-     * Tracks which account is currently active (0-3)
+     * Tracks which account is currently active (0-11)
      * 0 = Account 1
      * 1 = Account 2
      * 2 = Account 3
@@ -77,9 +77,17 @@ public class Microbot {
      * 4 = Account 5
      * 5 = Account 6
      * 6 = Account 7
-     */
+     * 7 = Account 8
+     * 8 = Account 9
+     * 9 = Account 10
+     * 10 = Account 11
+     * 11 = Account 12
+     **/
     public static int activeAccountIndex = 0;
+    public static Map<Integer, Boolean> accountToggleMap = new HashMap<>();
     private static final String VERSION_FILE_PATH = "debug_temp_version.txt";
+    public static boolean mossKillerOn = false;
+    public static boolean monkKillerOn = false;
     private static final ScheduledExecutorService xpSchedulor = Executors.newSingleThreadScheduledExecutor();
     public static MenuEntry targetMenu;
     public static boolean isGainingExp = false;
@@ -171,6 +179,20 @@ public class Microbot {
 
     @Setter
     public static Instant loginTime;
+
+    public static class AccountSessionData {
+        public long loginTime = -1;
+        public long totalLoginTime = 0; // <--- add this
+        public int startDefXp = -1;
+        public int currentDefXp = -1;
+        public boolean isOnline = false;
+        public boolean isBanned = false;
+        public int freshieRoundCount = 0;
+        public boolean isFreshie = false;
+    }
+
+    public static Map<Integer, AccountSessionData> accountSessionMap = new HashMap<>();
+
 
     /**
      * Get the total runtime of the script

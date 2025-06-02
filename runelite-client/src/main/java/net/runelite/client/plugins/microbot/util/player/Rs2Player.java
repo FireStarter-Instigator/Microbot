@@ -1008,12 +1008,20 @@ public class Rs2Player {
         });
     }
     /**
-     * Get the local player as an {@link Rs2PlayerModel}.
+     * Get the local player as an {@link Rs2PlayerModel} with fresh data.
      *
      * @return The local player wrapped in an {@link Rs2PlayerModel}.
      */
     public static Rs2PlayerModel getLocalPlayer() {
-        return getPlayers(player -> player.getId() == Microbot.getClient().getLocalPlayer().getId(), true).findFirst().orElse(null);
+        return Microbot.getClientThread().runOnClientThreadOptional(() -> {
+            // Force a fresh retrieval by accessing the client state directly
+            Player localPlayer = Microbot.getClient().getLocalPlayer();
+            if (localPlayer != null) {
+                // Create a new model instance to ensure fresh data
+                return new Rs2PlayerModel(localPlayer);
+            }
+            return null;
+        }).orElse(null);
     }
 
     /**

@@ -9,15 +9,10 @@ import net.runelite.api.widgets.ComponentID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.shortestpath.ShortestPathPlugin;
-import net.runelite.client.plugins.microbot.shortestpath.Transport;
-import net.runelite.client.plugins.microbot.shortestpath.TransportType;
 import net.runelite.client.plugins.microbot.shortestpath.pathfinder.Pathfinder;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.bank.enums.BankLocation;
-import net.runelite.client.plugins.microbot.util.coords.Rs2WorldPoint;
-import net.runelite.client.plugins.microbot.util.depositbox.DepositBoxLocation;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
-import net.runelite.client.plugins.microbot.util.gameobject.Rs2BankID;
 import net.runelite.client.plugins.microbot.util.gameobject.Rs2GameObject;
 import net.runelite.client.plugins.microbot.util.grandexchange.Rs2GrandExchange;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
@@ -1212,6 +1207,56 @@ public class Rs2Bank {
         }
     }
 
+    /**
+     * Find closest available bank
+     * finds closest npc then bank booth then chest
+     * @return True if bank was successfully opened, otherwise false.
+     */
+    public static boolean openBank1() {
+        Microbot.status = "Opening bank";
+
+        try {
+            if (Microbot.getClient().isWidgetSelected()) {
+                Microbot.getMouse().click();
+            }
+
+            Player player = Microbot.getClient().getLocalPlayer();
+            if (player == null) return false;
+            WorldPoint anchor = player.getWorldLocation();
+
+            List<TileObject> candidates = Stream.of(
+                            Rs2GameObject.findBank(),
+                            Rs2GameObject.findGrandExchangeBooth()
+                    )
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+
+            Optional<TileObject> nearestObj = Rs2GameObject.pickClosest(
+                    candidates,
+                    TileObject::getWorldLocation,
+                    anchor
+            );
+
+            boolean action = false;
+            if (nearestObj.isPresent()) {
+                action = Rs2GameObject.interact(nearestObj.get(), "Bank");
+            } else {
+                Rs2NpcModel banker = Rs2Npc.getBankerNPC();
+                if (banker != null) {
+                    action = Rs2Npc.interact(banker, "Bank");
+                }
+            }
+
+            if (action) {
+                sleepUntil(Rs2Bank::isOpen, 5000);
+            }
+            return action;
+        } catch (Exception ex) {
+            Microbot.logStackTrace("Rs2Bank", ex);
+            return false;
+        }
+    }
+
     public static boolean openBank(Rs2NpcModel npc) {
         Microbot.status = "Opening bank";
         try {
@@ -1477,6 +1522,16 @@ public class Rs2Bank {
      *
      * @return true if the player's location is within 4 tiles of the bank location.
      */
+    public static boolean walkToBank1() {
+        return walkToBank1(getNearestBank());
+    }
+
+    /**
+     * Walks to the closest bank using the nearest bank location.
+     * Toggles run energy if the player is not already running.
+     *
+     * @return true if the player's location is within 4 tiles of the bank location.
+     */
     public static boolean walkToBank() {
         return walkToBank(getNearestBank());
     }
@@ -1488,8 +1543,35 @@ public class Rs2Bank {
      * @param bankLocation the target bank location to walk to.
      * @return true if the player's location is within 4 tiles of the specified bank location.
      */
+    public static boolean walkToBank1(BankLocation bankLocation) {
+        return walkToBank1(bankLocation, true);
+    }
+
+    /**
+     * Walks to a specified bank location.
+     * Toggles run energy if the player is not already running.
+     *
+     * @param bankLocation the target bank location to walk to.
+     * @return true if the player's location is within 4 tiles of the specified bank location.
+     */
     public static boolean walkToBank(BankLocation bankLocation) {
         return walkToBank(bankLocation, true);
+    }
+
+    /**
+     * Walks to a specified bank location with an option to toggle run energy.
+     * If the bank is already open, the method exits immediately.
+     *
+     * @param bankLocation the target bank location to walk to.
+     * @param toggleRun    whether to toggle run energy during the walk.
+     * @return true if the player's location is within 4 tiles of the specified bank location.
+     */
+    public static boolean walkToBank1(BankLocation bankLocation, boolean toggleRun) {
+        Rs2Player.toggleRunEnergy(toggleRun);
+        Microbot.log("in walk to bank1 just about to call walkTo");
+        Microbot.status = "Walking to nearest bank " + bankLocation.toString();
+        if (!ShortestPathPlugin.isStartPointSet()) {Rs2Walker.walkTo(bankLocation.getWorldPoint(), 4);}
+        return bankLocation.getWorldPoint().distanceTo2D(Microbot.getClient().getLocalPlayer().getWorldLocation()) <= 4;
     }
 
     /**

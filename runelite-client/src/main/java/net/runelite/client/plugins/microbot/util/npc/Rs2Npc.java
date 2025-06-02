@@ -764,7 +764,6 @@ public class Rs2Npc {
      */
     public static boolean attack(Rs2NpcModel npc) {
         if (npc == null) return false;
-        if (!hasLineOfSight(npc)) return false;
         if (Rs2Combat.inCombat()) return false;
         if (npc.isInteracting() && npc.getInteracting() != Microbot.getClient().getLocalPlayer() && !Rs2Player.isInMulti())
             return false;

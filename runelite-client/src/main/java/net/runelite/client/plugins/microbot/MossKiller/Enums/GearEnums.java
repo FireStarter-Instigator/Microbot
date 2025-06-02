@@ -1,4 +1,4 @@
-package net.runelite.client.plugins.microbot.monkscript.MossKiller.Enums;
+package net.runelite.client.plugins.microbot.MossKiller.Enums;
 
 import lombok.Getter;
 import net.runelite.api.ItemID;
