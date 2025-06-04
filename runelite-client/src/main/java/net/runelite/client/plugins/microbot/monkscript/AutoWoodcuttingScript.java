@@ -56,6 +56,7 @@ public class AutoWoodcuttingScript extends Script {
     private static final WorldPoint newWcArea = new WorldPoint(3014, 3531,0);
     private boolean firstrun = false;
     private boolean flag3 = false;
+    private boolean freshieRound = false;
     public boolean run() {
         Rs2Antiban.resetAntibanSettings();
         Rs2Antiban.antibanSetupTemplates.applyWoodcuttingSetup();
@@ -70,6 +71,13 @@ public class AutoWoodcuttingScript extends Script {
                 if (!super.run()) return;
                 if (Microbot.isPluginEnabled(MossKillerPlugin.class)) return;
                 if (BreakHandlerScript.breakIn > 12 * 60) {if (plugin.superJammed){Microbot.log("setting plugin.flag to false"); plugin.flag = false;} return;}
+                Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
+                if (data != null && data.isFreshie && data.freshieRoundCount <= 10 && !freshieRound) {
+                    BreakHandlerScript.breakIn = 10 * 60;
+                    Microbot.log("Freshie detected and it's round is: " + data.freshieRoundCount + " reducing breaktime slightly");
+                    Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
+                    freshieRound = true;
+                    return;}
                 if (!Rs2Inventory.contains(TINDERBOX)) {
                     Rs2Bank.walkToBank();
                     if(!Rs2Bank.openBank()) {
@@ -77,7 +85,7 @@ public class AutoWoodcuttingScript extends Script {
                     }
                     Rs2Bank.isOpen();
                     Rs2Bank.depositAll();
-                    if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {Rs2Bank.withdrawOne(MITHRIL_AXE);
+                    if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {if (Rs2Bank.hasItem(MITHRIL_AXE)) Rs2Bank.withdrawOne(MITHRIL_AXE); else {Rs2Bank.withdrawOne(BRONZE_AXE);}
                     } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
                     Rs2Bank.withdrawOne(TINDERBOX);
                     Rs2Bank.closeBank();
@@ -92,6 +100,7 @@ public class AutoWoodcuttingScript extends Script {
                     Microbot.log("plugin.flag currently is: " + plugin.flag);
                     plugin.flag = false;
                     Microbot.log("plugin.flag is now set to: " + plugin.flag);
+                    freshieRound = false;
                     return;
                     }
 

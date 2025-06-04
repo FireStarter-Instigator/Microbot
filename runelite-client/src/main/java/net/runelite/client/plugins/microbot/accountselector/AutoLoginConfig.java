@@ -78,10 +78,10 @@ public interface AutoLoginConfig extends Config {
 
     // Account 3
     @ConfigItem(keyName = "account3Username", name = "Account 3 Username", description = "")
-    default String account3Username() { return "arianna.chen592704@aol.com"; }
+    default String account3Username() { return "milly.allison50350@outlook.com"; }
 
     @ConfigItem(keyName = "account3Password", name = "Account 3 Password", description = "")
-    default String account3Password() { return "rwevfz0l"; }
+    default String account3Password() { return "cm9fmr0a"; }
 
     // Account 4
     @ConfigItem(keyName = "account4Username", name = "Account 4 Username", description = "")

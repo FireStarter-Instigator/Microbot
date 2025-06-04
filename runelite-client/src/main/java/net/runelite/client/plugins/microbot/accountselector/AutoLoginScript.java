@@ -214,7 +214,7 @@ public class AutoLoginScript extends Script {
                 Microbot.getPluginManager().setPluginEnabled(breakHandlerPlugin, false);
                 Microbot.stopPlugin(breakHandlerPlugin);
             } catch (Exception e) {
-                Microbot.log("Error stopping plugin", e);
+                Microbot.log("Error stopping plugin breakhandler", e);
             }
         });
         return true;
@@ -235,7 +235,7 @@ public static void startBreakHandlerPlugin() {
             Microbot.getPluginManager().setPluginEnabled(breakHandlerPlugin, false);
             Microbot.startPlugin(breakHandlerPlugin);
         } catch (Exception e) {
-            Microbot.log("Error starting plugin", e);
+            Microbot.log("Error starting plugin breakhandler", e);
         }
     });
 }
@@ -263,7 +263,7 @@ public static void startBreakHandlerPlugin() {
                 Microbot.getPluginManager().setPluginEnabled(monkKillerPlugin, false);
                 Microbot.stopPlugin(monkKillerPlugin);
             } catch (Exception e) {
-                Microbot.log("Error stopping plugin", e);
+                Microbot.log("Error stopping plugin monk killer", e);
             }
         });
         return true;
@@ -284,7 +284,7 @@ public static void startBreakHandlerPlugin() {
                 Microbot.getPluginManager().setPluginEnabled(monkKillerPlugin, true);
                 Microbot.startPlugin(monkKillerPlugin);
             } catch (Exception e) {
-                Microbot.log("Error stopping plugin", e);
+                Microbot.log("Error starting plugin monk killer", e);
             }
         });
 
@@ -312,7 +312,7 @@ public static void startBreakHandlerPlugin() {
                 Microbot.getPluginManager().setPluginEnabled(mossKillerPlugin, true);
                 Microbot.startPlugin(mossKillerPlugin);
             } catch (Exception e) {
-                Microbot.log("Error stopping plugin", e);
+                Microbot.log("Error starting plugin mosskiller", e);
             }
         });
         return true;

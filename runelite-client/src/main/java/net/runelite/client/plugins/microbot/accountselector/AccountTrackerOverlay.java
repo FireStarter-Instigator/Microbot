@@ -97,13 +97,22 @@ public class AccountTrackerOverlay extends OverlayPanel {
             }
 
             String line;
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("ACC %02d \"%s\" - ", i, time));
+
             if (data.isBanned) {
-                line = String.format("ACC %02d \"%s\" - BANNED", i, time);
+                sb.append("BANANAS");
             } else {
-                String freshieLabel = data.isFreshie ? " - FRESHIE" : "";
-                line = String.format("ACC %02d \"%s\" - %s - DEF XP: %d xp%s", i, time, status, gainedXp, freshieLabel);
+                sb.append(status);
             }
 
+            sb.append(" - DEF XP: ").append(gainedXp).append(" xp");
+
+            if (data.isFreshie) {
+                sb.append(" - FRESHIE [Round ").append(data.freshieRoundCount).append("]");
+            }
+
+            line = sb.toString();
             lines.add(line);
         }
 

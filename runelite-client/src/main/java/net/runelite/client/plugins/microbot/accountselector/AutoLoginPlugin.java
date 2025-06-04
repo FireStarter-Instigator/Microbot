@@ -16,6 +16,8 @@ import net.runelite.client.ui.overlay.OverlayManager;
 
 import javax.inject.Inject;
 import java.awt.*;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @PluginDescriptor(
         name = PluginDescriptor.Mocrosoft + "AutoLogin",
@@ -41,6 +43,8 @@ public class AutoLoginPlugin extends Plugin {
     private OverlayManager overlayManager;
     @Inject
     AccountTrackerOverlay accountTrackerOverlay;
+    @Inject
+    private ScheduledExecutorService scheduledExecutorService;
     private long startTimeMillis;
 
     public long getUptimeMillis() {
@@ -69,7 +73,8 @@ public class AutoLoginPlugin extends Plugin {
             overlayManager.add(accountTrackerOverlay);
         }
         startTimeMillis = System.currentTimeMillis();
-
+        AccountSessionPersistence.loadSessionMap();
+        scheduledExecutorService.scheduleWithFixedDelay(AccountSessionPersistence::saveSessionMap, 5, 5, TimeUnit.MINUTES); // Initial delay: 5m, Repeat: every 5m
     }
 
     protected void shutDown() {

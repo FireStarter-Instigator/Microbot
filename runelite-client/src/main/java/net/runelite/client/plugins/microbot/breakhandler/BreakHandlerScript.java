@@ -138,6 +138,13 @@ public class BreakHandlerScript extends Script {
 
         if (config.logoutAfterBreak()) {
             Rs2Player.logout();
+            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 2000);
+            if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
+            {Rs2Player.logout();
+                sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 2000);
+                if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
+                {Rs2Player.logout();}
+            }
             Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
             if (data != null && data.isOnline && data.loginTime != -1) {
                 long sessionDelta = System.currentTimeMillis() - data.loginTime;
@@ -150,15 +157,20 @@ public class BreakHandlerScript extends Script {
                 data.currentDefXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE);
             }
 
-
-
             sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 10000);
         }
             // Cycle to the next account (0->1->2->3->4->5->6->7->8->9->10->11->12->0)
         Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 12;
 
         Microbot.log("Switching to account " + (Microbot.activeAccountIndex + 1));
-        AutoLoginScript.stopBreakHandlerPlugin();
+
+        if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
+        {Rs2Player.logout();
+            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 2000);
+            if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
+            {Rs2Player.logout();}}
+
+            AutoLoginScript.stopBreakHandlerPlugin();
     }
 
     @Override

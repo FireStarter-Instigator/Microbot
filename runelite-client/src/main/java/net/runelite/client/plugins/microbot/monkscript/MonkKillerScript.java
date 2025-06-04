@@ -1,9 +1,6 @@
 package net.runelite.client.plugins.microbot.monkscript;
 
-import net.runelite.api.Client;
-import net.runelite.api.EquipmentInventorySlot;
-import net.runelite.api.Player;
-import net.runelite.api.VarPlayer;
+import net.runelite.api.*;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.PluginManager;
@@ -62,6 +59,7 @@ public class MonkKillerScript extends Script {
     public final WorldPoint monkPoint = new WorldPoint(3051, 3490, 0);
     private boolean flag2 = false;
     private int flagLogCounter = 0;
+    private boolean freshieRound = false;
 
     public boolean run(MonkKillerConfig config) {
         if (mainScheduledFuture != null && !mainScheduledFuture.isCancelled() && !mainScheduledFuture.isDone()) {
@@ -95,15 +93,15 @@ public class MonkKillerScript extends Script {
                     Microbot.log("Client or local player not ready. Skipping tick.");
                     return;
                 }
+                if (!Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {Microbot.log("No breakhandler monk"); return;}
                 Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
-                if (data != null && data.isFreshie && data.freshieRoundCount < 4) {
-                    Microbot.log("Freshie detected - idling at bank this MonkKiller round: " + data.freshieRoundCount);
-                    Rs2Bank.walkToBank1();
+                if (data != null && data.isFreshie && data.freshieRoundCount <= 10 && !freshieRound) {
+                    BreakHandlerScript.breakIn = 20 * 60;
                     data.freshieRoundCount++;
+                    Microbot.log("Freshie detected and it's round is: " + data.freshieRoundCount + " reducing playtime to 20 mins");
                     Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
+                    freshieRound = true;
                     return;}
-                if (data != null && data.isFreshie && BreakHandlerScript.breakIn > 12 * 60) {Microbot.log("freshie, returning"); return;}
-
 
 
                 if (plugin.superJammed) {
@@ -146,10 +144,11 @@ public class MonkKillerScript extends Script {
 
                 if (BreakHandlerScript.breakIn <= 120) {
                     Microbot.log("Break in less than 120 seconds, walking outside of monk's sanctuary");
+                    freshieRound = false;
                     if (BreakHandlerScript.breakIn < 1 || !Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {Rs2Player.logout();}
                     walkToMonkArea();
                     sleepUntil(() -> !Rs2Player.isMoving());
-                    sleep(120000);} //sleep until break
+                    sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 120000);} //sleep until logged out
 
                 if (BreakHandlerScript.breakIn <= 12 * 60 && BreakHandlerScript.breakIn >= 2 * 60) {
                     Microbot.log("Break in less than 12 minutes. Running WC/FM script.");

@@ -8,8 +8,10 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.accountselector.AutoLoginScript;
+import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
 import net.runelite.client.plugins.microbot.shortestpath.ShortestPathPlugin;
+import net.runelite.client.plugins.microbot.storm.plugins.PlayerMonitor.PlayerMonitorPlugin;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity;
@@ -34,6 +36,7 @@ import net.runelite.client.plugins.microbot.util.widget.Rs2Widget;
 import javax.inject.Inject;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -92,7 +95,7 @@ public class WildySaferScript extends Script {
     public boolean move = false;
     public boolean safeSpot1Attack = false;
     public boolean iveMoved = false;
-
+    private boolean freshieRound = false;
     public int playerCounter = 0;
 
     public static boolean test = false;
@@ -116,6 +119,16 @@ public class WildySaferScript extends Script {
                     Microbot.log("Client or local player not ready. Skipping tick.");
                     return;
                 }
+                if (!Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {Microbot.log("No breakhandler moss"); return;}
+                Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
+                if (data != null && data.isFreshie && data.freshieRoundCount <= 10 && !freshieRound) {
+                    BreakHandlerScript.breakIn = 20 * 60;
+                    Microbot.log("Freshie detected and it's round is: " + data.freshieRoundCount + " reducing breaktime to 20 mins");
+                    data.freshieRoundCount++;
+                    Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
+                    freshieRound = true;
+                    return;}
+
                 long startTime = System.currentTimeMillis();
 
                 if (mossKillerPlugin.preparingForShutdown) {
@@ -133,10 +146,13 @@ public class WildySaferScript extends Script {
                 if (BreakHandlerScript.breakIn <= 420) {
                     Microbot.status = "preparing for monks";
                     sleepUntil(() -> !Rs2Player.isMoving());
+                    stopPlayerMonitorPluginBlocking();
                     doMonkBankingLogic();
                     walkTo(monkPoint);
                     if(Rs2Inventory.contains(BIG_BONES)) {doMonkBankingLogic();}
                     sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 420000);
+                    startPlayerMonitorPluginBlocking();
+                    freshieRound = false;
                     stopMossKillerPlugin();
                     return;
                 }
@@ -307,6 +323,73 @@ public class WildySaferScript extends Script {
         return true;
     }
 
+    public static boolean stopPlayerMonitorPluginBlocking() {
+        PlayerMonitorPlugin playerMonitorPlugin = (PlayerMonitorPlugin) Microbot.getPluginManager().getPlugins().stream()
+                .filter(plugin -> plugin.getClass().getName().equals(PlayerMonitorPlugin.class.getName()))
+                .findFirst()
+                .orElse(null);
+
+        if (playerMonitorPlugin == null) {
+            Microbot.log("player monitor plugin not found. Cannot stop.");
+            return false;
+        }
+
+        CountDownLatch latch = new CountDownLatch(1);
+        Microbot.getClientThread().invokeLater(() -> {
+            try {
+                Microbot.getPluginManager().setPluginEnabled(playerMonitorPlugin, false);
+                Microbot.stopPlugin(playerMonitorPlugin);
+            } catch (Exception e) {
+                Microbot.log("Error stopping plugin playermonitor", e);
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        try {
+            latch.await(); // Wait until the plugin is stopped
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+
+        return true;
+    }
+
+
+    public static boolean startPlayerMonitorPluginBlocking() {
+        PlayerMonitorPlugin playerMonitorPlugin = (PlayerMonitorPlugin) Microbot.getPluginManager().getPlugins().stream()
+                .filter(plugin -> plugin.getClass().getName().equals(PlayerMonitorPlugin.class.getName()))
+                .findFirst()
+                .orElse(null);
+
+        if (playerMonitorPlugin == null) {
+            Microbot.log("player monitor plugin not found. Cannot start.");
+            return false;
+        }
+
+        CountDownLatch latch = new CountDownLatch(1);
+        Microbot.getClientThread().invokeLater(() -> {
+            try {
+                Microbot.getPluginManager().setPluginEnabled(playerMonitorPlugin, true);
+                Microbot.startPlugin(playerMonitorPlugin);
+            } catch (Exception e) {
+                Microbot.log("Error starting plugin playermonitor", e);
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        try {
+            latch.await(); // Wait until the plugin is started
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+
+        return true;
+    }
+
     /**
      * Stops the MossKiller Plugin if it's currently active.
      *
@@ -325,7 +408,7 @@ public class WildySaferScript extends Script {
                 Microbot.getPluginManager().setPluginEnabled(mossKillerPlugin, false);
                 Microbot.stopPlugin(mossKillerPlugin);
             } catch (Exception e) {
-                Microbot.log("Error stopping plugin", e);
+                Microbot.log("Error stopping plugin moss killer", e);
             }
         });
         return true;
@@ -631,7 +714,8 @@ public class WildySaferScript extends Script {
 
         if (Rs2Player.getRealSkillLevel(DEFENCE) < 40) {Rs2Bank.withdrawX(APPLE_PIE, 6);}
         sleep(2000);
-        if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {Rs2Bank.withdrawOne(MITHRIL_AXE);} else {Rs2Bank.withdrawOne(BRONZE_AXE);}
+        if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {if (Rs2Bank.hasItem(MITHRIL_AXE)) Rs2Bank.withdrawOne(MITHRIL_AXE); else {Rs2Bank.withdrawOne(BRONZE_AXE);}
+        } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
         Rs2Bank.withdrawOne(TINDERBOX);
         Rs2Bank.withdrawAndEquip(MONKS_ROBE);
         Rs2Bank.withdrawAndEquip(MONKS_ROBE_TOP);
