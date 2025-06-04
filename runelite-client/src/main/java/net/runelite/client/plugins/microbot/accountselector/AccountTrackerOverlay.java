@@ -30,7 +30,7 @@ public class AccountTrackerOverlay extends OverlayPanel {
         int y = 20;
         int lineHeight = 16;
         int padding = 8;
-        int maxWidth = 380;
+        int maxWidth = 450;
 
         List<String> lines = new ArrayList<>();
 
