@@ -178,6 +178,7 @@ public class AutoLoginScript extends Script {
 
                     data.isOnline = true;
                     Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
+                    logoutOtherAccounts(Microbot.activeAccountIndex);
                 }
 
             } catch (Exception ex) {
@@ -186,6 +187,29 @@ public class AutoLoginScript extends Script {
         }, 0, 1000, TimeUnit.MILLISECONDS);
         return true;
     }
+
+    private void logoutOtherAccounts(int activeIndex) {
+        for (int i = 0; i < 12; i++) {
+            if (i == activeIndex) continue;
+
+            Microbot.AccountSessionData data = Microbot.accountSessionMap.get(i);
+            if (data != null && data.isOnline) {
+                // It's online but shouldn't be — mark as offline
+                long delta = 0;
+                if (data.loginTime != -1) {
+                    delta = System.currentTimeMillis() - data.loginTime;
+                    data.totalLoginTime += delta;
+                }
+                data.loginTime = -1;
+                data.isOnline = false;
+                data.currentDefXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE);
+                Microbot.accountSessionMap.put(i, data);
+
+                Microbot.log("🔻 Forcing logout of ACC " + i + ", added " + delta + "ms");
+            }
+        }
+    }
+
 
     protected void shutDown() {
         firstRun = true;
