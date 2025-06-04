@@ -148,7 +148,18 @@ public class MonkKillerScript extends Script {
                     if (BreakHandlerScript.breakIn < 1 || !Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {Rs2Player.logout();}
                     walkToMonkArea();
                     sleepUntil(() -> !Rs2Player.isMoving());
-                    sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 120000);} //sleep until logged out
+                    if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
+                    {Rs2Player.logout();
+                        sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 2000);
+                        if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
+                        {Rs2Player.logout();}
+                    }
+                    sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 120000);
+                    if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN){
+                        Rs2Bank.walkToBank();
+                        sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 1560000);
+
+                    }}
 
                 if (BreakHandlerScript.breakIn <= 12 * 60 && BreakHandlerScript.breakIn >= 2 * 60) {
                     Microbot.log("Break in less than 12 minutes. Running WC/FM script.");
