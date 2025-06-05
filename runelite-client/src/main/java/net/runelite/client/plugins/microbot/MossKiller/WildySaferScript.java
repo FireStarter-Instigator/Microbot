@@ -685,17 +685,15 @@ public class WildySaferScript extends Script {
     }
 
 
-    private void doMonkBankingLogic() {
+    public void doMonkBankingLogic() {
 
-                Rs2Bank.walkToBank1();
-                sleep(2000,4000);
-                Rs2Bank.openBank1();
-
-        if (!Rs2Player.isMoving()) {handleAsynchWalk("Bank");
-        sleep(10000);
-        sleepUntil(() -> !Rs2Player.isMoving(), 180000);
-        sleepUntil(() -> !ShortestPathPlugin.isStartPointSet(), 180000);}
-        sleepUntil(Rs2Bank::isOpen);
+        Microbot.log("Bank is open: " + isOpen());
+        Rs2Bank.walkToBank();
+        sleep(5000);
+        if (!ShortestPathPlugin.isStartPointSet()) {handleAsynchWalk("Bank");
+            sleepUntil(Rs2Bank::walkToBank1, 160000);}
+        sleep(2000,5000);
+        openBank1();
         Rs2Bank.depositAll();
         sleepUntil(Rs2Inventory::isEmpty);
         Rs2Bank.depositEquipment();

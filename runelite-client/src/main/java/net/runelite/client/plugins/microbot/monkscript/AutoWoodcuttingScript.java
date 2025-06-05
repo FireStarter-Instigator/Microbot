@@ -7,8 +7,10 @@ import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.MossKiller.MossKillerPlugin;
+import net.runelite.client.plugins.microbot.MossKiller.WildyKillerScript;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
+import net.runelite.client.plugins.microbot.shortestpath.ShortestPathPlugin;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
@@ -35,6 +37,7 @@ import static net.runelite.api.Skill.WOODCUTTING;
 import static net.runelite.api.gameval.ItemID.*;
 import static net.runelite.client.plugins.microbot.monkscript.enums.WoodcuttingTree.OAK;
 import static net.runelite.client.plugins.microbot.monkscript.enums.WoodcuttingTree.TREE;
+import static net.runelite.client.plugins.microbot.util.bank.Rs2Bank.isOpen;
 
 enum State {
     FIREMAKING,
@@ -45,6 +48,8 @@ enum State {
 
 public class AutoWoodcuttingScript extends Script {
 
+    @Inject
+    WildyKillerScript wildyKillerScript;
     @Inject
     MonkKillerPlugin plugin;
     @Inject
@@ -80,15 +85,26 @@ public class AutoWoodcuttingScript extends Script {
                     return;}
                 if (!Rs2Inventory.contains(TINDERBOX)) {
                     Rs2Bank.walkToBank();
-                    if(!Rs2Bank.openBank()) {
-                        Rs2Bank.openBank();
-                    }
-                    Rs2Bank.isOpen();
+                    Rs2Bank.openBank();
                     Rs2Bank.depositAll();
+                    Microbot.log("Bank is open: " + isOpen());
+                    Rs2Bank.walkToBank1();
+                    sleep(5000);
+                    Rs2Bank.walkToBank1();
+                    if (!ShortestPathPlugin.isStartPointSet()) {wildyKillerScript.handleAsynchWalk("Bank");
+                        sleepUntil(Rs2Bank::walkToBank1, 160000);}
+                    sleep(2000,5000);
+                    Rs2Bank.openBank1();
                     if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {if (Rs2Bank.hasItem(MITHRIL_AXE)) Rs2Bank.withdrawOne(MITHRIL_AXE); else {Rs2Bank.withdrawOne(BRONZE_AXE);}
                     } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
                     Rs2Bank.withdrawOne(TINDERBOX);
                     Rs2Bank.closeBank();
+                    if (!Rs2Inventory.contains(TINDERBOX)) {
+                        Rs2Bank.walkToBank1();
+                        Rs2Bank.openBank1();
+                        Rs2Bank.withdrawOne(TINDERBOX);
+                        Rs2Bank.closeBank();
+                    }
                     Rs2Walker.walkTo(newWcArea); //wc area
                 }
 

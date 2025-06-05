@@ -6,6 +6,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.MossKiller.MossKillerPlugin;
+import net.runelite.client.plugins.microbot.MossKiller.WildySaferScript;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
@@ -50,6 +51,8 @@ public class MonkKillerScript extends Script {
         this.pluginManager = pluginManager;
     }
 
+    @Inject
+    WildySaferScript wildySaferScript;
     @Inject
     MonkKillerPlugin plugin;
     @Inject
@@ -103,6 +106,9 @@ public class MonkKillerScript extends Script {
                     freshieRound = true;
                     return;}
 
+                if (Rs2Inventory.isFull()) {
+                    wildySaferScript.doMonkBankingLogic();
+                }
 
                 if (plugin.superJammed) {
                     Microbot.log("Super jammed — walking to nearest bank to recover");
