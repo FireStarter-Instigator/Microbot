@@ -97,12 +97,13 @@ public class MonkKillerScript extends Script {
                 }
                 if (!Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {Microbot.log("No breakhandler monk"); return;}
                 Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
-                if (data != null && data.isFreshie && data.freshieRoundCount <= 10 && !freshieRound) {
-                    BreakHandlerScript.breakIn = 20 * 60;
+                if (data != null && data.isFreshie && data.freshieRoundCount <= 10 && !freshieRound && !Microbot.mossKillerOn) {
+                    if (Microbot.monkKillerOn)
+                    {BreakHandlerScript.breakIn = 20 * 60;
                     data.freshieRoundCount++;
                     Microbot.log("Freshie detected and it's round is: " + data.freshieRoundCount + " reducing playtime to 20 mins");
                     Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
-                    freshieRound = true;
+                    freshieRound = true;}
                     return;}
 
                 if (Rs2Inventory.isFull()) {
