@@ -7,7 +7,6 @@ import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.MossKiller.MossKillerPlugin;
-import net.runelite.client.plugins.microbot.MossKiller.WildyKillerScript;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
 import net.runelite.client.plugins.microbot.shortestpath.ShortestPathPlugin;
@@ -27,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -49,8 +49,6 @@ enum State {
 public class AutoWoodcuttingScript extends Script {
 
     @Inject
-    WildyKillerScript wildyKillerScript;
-    @Inject
     MonkKillerPlugin plugin;
     @Inject
     MonkKillerScript monkKillerScript;
@@ -62,6 +60,7 @@ public class AutoWoodcuttingScript extends Script {
     private boolean firstrun = false;
     private boolean flag3 = false;
     private boolean freshieRound = false;
+    public volatile boolean isWalking = false;
     public boolean run() {
         Rs2Antiban.resetAntibanSettings();
         Rs2Antiban.antibanSetupTemplates.applyWoodcuttingSetup();
@@ -91,7 +90,7 @@ public class AutoWoodcuttingScript extends Script {
                     Rs2Bank.walkToBank1();
                     sleep(5000);
                     Rs2Bank.walkToBank1();
-                    if (!ShortestPathPlugin.isStartPointSet()) {wildyKillerScript.handleAsynchWalk("Bank");
+                    if (ShortestPathPlugin.pathfinder != null) {handleAsynchWalk("Bank");
                         sleepUntil(Rs2Bank::walkToBank1, 160000);}
                     sleep(2000,5000);
                     Rs2Bank.openBank1();
@@ -190,6 +189,49 @@ public class AutoWoodcuttingScript extends Script {
             }
         }, 0, 100, TimeUnit.MILLISECONDS);
         return true;
+    }
+
+    public void handleAsynchWalk(String walkName) {
+        scheduledFuture = scheduledExecutorService.schedule(() -> {
+            try {
+                Microbot.log("Entered Asynch Walking Thread");
+                WorldPoint playerLocation = Rs2Player.getLocalPlayer().getWorldLocation();
+
+                switch (walkName) {
+                    case "Bank":
+                        Microbot.log("triggered walk to nearest bank");
+                        isWalking = true;
+
+                        // Async task to get nearest bank and start walking
+                        CompletableFuture
+                                .supplyAsync(Rs2Bank::getNearestBank)
+                                .thenAccept(nearestBank -> {
+                                    if (nearestBank != null) {
+                                        Microbot.log("Walking to: " + nearestBank.name());
+                                        ShortestPathPlugin.walkToViaPanel(Rs2Bank.getNearestBank().getWorldPoint());
+                                    } else {
+                                        Microbot.log("No nearby bank found.");
+                                    }
+                                    isWalking = false;
+                                })
+                                .exceptionally(ex -> {
+                                    Microbot.log("Error finding nearest bank: " + ex.getMessage());
+                                    isWalking = false;
+                                    return null;
+                                });
+                        break;
+
+                    case "Start-up":
+                        Microbot.log("Starting up scheduled future");
+                        break;
+                }
+
+                Microbot.log("Exiting Asynch Walking Thread");
+
+            } catch (Exception ex) {
+                Microbot.log("Exception in walking thread: " + ex.getMessage());
+            }
+        }, 600, TimeUnit.MILLISECONDS);
     }
 
     private void resetInventory() {

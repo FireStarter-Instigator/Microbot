@@ -46,11 +46,23 @@ public class AutoLoginPlugin extends Plugin {
     @Inject
     private ScheduledExecutorService scheduledExecutorService;
     private long startTimeMillis;
+    private long pluginStartTimeMillis;
 
     public long getUptimeMillis() {
         return System.currentTimeMillis() - startTimeMillis;
     }
-
+    public long getTotalAbsoluteMillis() {
+        long currentSession = pluginStartTimeMillis > 0 ? System.currentTimeMillis() - pluginStartTimeMillis : 0;
+        return AccountSessionPersistence.getTotalPluginRuntime() + currentSession;
+    }
+    private void updateAbsoluteRuntime() {
+        if (pluginStartTimeMillis > 0) {
+            long currentSession = System.currentTimeMillis() - pluginStartTimeMillis;
+            long currentTotal = AccountSessionPersistence.getTotalPluginRuntime();
+            AccountSessionPersistence.setTotalPluginRuntime(currentTotal + currentSession);
+            pluginStartTimeMillis = System.currentTimeMillis(); // Reset for next update
+        }
+    }
 
     @Inject
     AutoLoginConfig autoLoginConfig;
@@ -73,11 +85,35 @@ public class AutoLoginPlugin extends Plugin {
             overlayManager.add(accountTrackerOverlay);
         }
         startTimeMillis = System.currentTimeMillis();
+<<<<<<< Updated upstream
         AccountSessionPersistence.loadSessionMap();
         scheduledExecutorService.scheduleWithFixedDelay(AccountSessionPersistence::saveSessionMap, 5, 5, TimeUnit.MINUTES); // Initial delay: 5m, Repeat: every 5m
+=======
+        pluginStartTimeMillis = System.currentTimeMillis();
+        String configFileName = autoLoginConfig.sessionFileName();
+        AccountSessionPersistence.setFileName(configFileName);
+
+        // Try to load session data if file exists
+        if (AccountSessionPersistence.fileExists()) {
+            AccountSessionPersistence.loadSessionMap();
+        } else {
+            Microbot.log("Session file not found yet. A new one will be created automatically.");
+        }
+
+        // 🟢 Always schedule saving
+        scheduledExecutorService.scheduleWithFixedDelay(() -> {
+            updateAbsoluteRuntime();
+            AccountSessionPersistence.saveSessionMap();
+        }, 5, 5, TimeUnit.MINUTES);
+        // 🟡 Optional: write one time immediately to ensure file gets created on first launch
+        updateAbsoluteRuntime();
+        AccountSessionPersistence.saveSessionMap();
+>>>>>>> Stashed changes
     }
 
     protected void shutDown() {
+        updateAbsoluteRuntime();
+        AccountSessionPersistence.saveSessionMap();
         overlayManager.remove(accountTrackerOverlay);
         accountSelectorScript.shutdown();
     }

@@ -10,11 +10,13 @@ import net.runelite.client.plugins.microbot.monkscript.MonkKillerPlugin;
 import net.runelite.client.plugins.microbot.util.security.Login;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 public class AutoLoginScript extends Script {
 
+    private boolean manualLogin = false;
     private boolean firstRun = true;
     private final Set<Integer> blacklistedAccounts = new HashSet<>();
 
@@ -23,10 +25,46 @@ public class AutoLoginScript extends Script {
             try {
                 if (!super.run()) return;
 
-                if (firstRun) {
+                if (firstRun && !autoLoginConfig.usePersistentSessionData()) {
                     Microbot.activeAccountIndex = autoLoginConfig.startingAccountIndex();
                     firstRun = false;
+                } else if (firstRun && autoLoginConfig.usePersistentSessionData()) {
+                    // First, try to find a non-freshie account with the lowest playtime
+                    int minNonFreshieIndex = -1;
+                    long minNonFreshieTime = Long.MAX_VALUE;
+
+                    // Then, find the freshie with the lowest playtime as fallback
+                    int minFreshieIndex = -1;
+                    long minFreshieTime = Long.MAX_VALUE;
+
+                    for (Map.Entry<Integer, Microbot.AccountSessionData> entry : Microbot.accountSessionMap.entrySet()) {
+                        long time = entry.getValue().totalLoginTime;
+                        boolean isFreshie = entry.getValue().isFreshie; // Assuming this field exists in AccountSessionData
+
+                        if (!isFreshie && time < minNonFreshieTime) {
+                            minNonFreshieTime = time;
+                            minNonFreshieIndex = entry.getKey();
+                        } else if (isFreshie && time < minFreshieTime) {
+                            minFreshieTime = time;
+                            minFreshieIndex = entry.getKey();
+                        }
+                    }
+
+                    // Prioritize non-freshie accounts, fall back to freshie if no non-freshie available
+                    if (minNonFreshieIndex != -1) {
+                        Microbot.activeAccountIndex = minNonFreshieIndex;
+                        Microbot.log("Starting with non-freshie account " + Microbot.activeAccountIndex + " with total playtime: " + minNonFreshieTime);
+                    } else if (minFreshieIndex != -1) {
+                        Microbot.activeAccountIndex = minFreshieIndex;
+                        Microbot.log("No non-freshie accounts available. Starting with freshie account " + Microbot.activeAccountIndex + " with lowest total playtime: " + minFreshieTime);
+                    } else {
+                        Microbot.activeAccountIndex = 0; // Default fallback
+                        Microbot.log("No accounts found in session data. Using default account 0.");
+                    }
+
+                    firstRun = false;
                 }
+
 
                 if (Microbot.monkKillerOn) {
                     sleep(30000);
@@ -45,7 +83,7 @@ public class AutoLoginScript extends Script {
                     Microbot.mossKillerOn = false;
                 }
 
-                if (Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN) {
+                if (Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN || manualLogin) {
                     sleep(10000);
                     if (!Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {
                         startBreakHandlerPlugin();
@@ -120,22 +158,41 @@ public class AutoLoginScript extends Script {
 
                     new Login(username, password, world);
 
-                    boolean toggle = Microbot.accountToggleMap.getOrDefault(Microbot.activeAccountIndex, false);
+                    Microbot.AccountSessionData data = Microbot.accountSessionMap.getOrDefault(Microbot.activeAccountIndex, new Microbot.AccountSessionData());
+                    boolean runMossKiller;
 
-                    // Respect the config to determine which phase to run first
-                    boolean invert = autoLoginConfig.invertMossToggle();
-                    boolean runMossKiller = invert ? !toggle : toggle;
-
-                    Microbot.accountToggleMap.put(Microbot.activeAccountIndex, !toggle);
-
-                    if (runMossKiller) {
-                        Microbot.log("Toggle picked: starting MossKiller");
-                        Microbot.mossKillerOn = true;
+                    if (!autoLoginConfig.usePersistentSessionData()) {
+                        // Manual config/testing mode - your original logic
+                        boolean invert = autoLoginConfig.invertMossToggle();
+                        boolean toggle = Microbot.accountToggleMap.getOrDefault(Microbot.activeAccountIndex, false);
+                        runMossKiller = invert ? !toggle : toggle;
+                        Microbot.accountToggleMap.put(Microbot.activeAccountIndex, !toggle);
+                        Microbot.log("Config override: runMossKiller = " + runMossKiller);
                     } else {
-                        Microbot.log("Toggle picked: continuing MonkKiller");
-                        Microbot.monkKillerOn = true;
+                        // Persistent mode: alternate based on previous task
+                        String last = data.lastActivity;
+                        if (last == null || last.isEmpty()) {
+                            // First time → start with mossies (or flip a coin here if you want)
+                            runMossKiller = true;
+                            Microbot.log("No lastActivity found, defaulting to MossKiller");
+                        } else {
+                            runMossKiller = "monks".equalsIgnoreCase(last);
+                            Microbot.log("Alternating based on lastActivity: " + last + " → " + (runMossKiller ? "mossies" : "monks"));
+                        }
                     }
 
+                    //set the new mode
+                    if (runMossKiller) {
+                        data.lastActivity = "mossies";
+                        Microbot.mossKillerOn = true;
+                        Microbot.log("Starting MossKiller");
+                    } else {
+                        data.lastActivity = "monks";
+                        Microbot.monkKillerOn = true;
+                        Microbot.log("Starting MonkKiller");
+                    }
+
+                    Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
 
                     sleepUntil(Microbot::isLoggedIn, 60000);
 
@@ -145,7 +202,6 @@ public class AutoLoginScript extends Script {
                         sleep(2000);
 
                         // Mark as banned
-                        Microbot.AccountSessionData data = Microbot.accountSessionMap.getOrDefault(Microbot.activeAccountIndex, new Microbot.AccountSessionData());
                         data.isBanned = true;
                         Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
 
@@ -157,8 +213,6 @@ public class AutoLoginScript extends Script {
                     if (!Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {
                         startBreakHandlerPlugin();
                     }
-
-                    Microbot.AccountSessionData data = Microbot.accountSessionMap.getOrDefault(Microbot.activeAccountIndex, new Microbot.AccountSessionData());
 
                     if (data.loginTime == -1) {
                         data.loginTime = System.currentTimeMillis();
@@ -179,6 +233,15 @@ public class AutoLoginScript extends Script {
                     data.isOnline = true;
                     Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
                     logoutOtherAccounts(Microbot.activeAccountIndex);
+
+                    if (manualLogin) manualLogin = false;
+                }
+
+                long millisSinceBreakHandler = System.currentTimeMillis() - Microbot.breakHandlerLastSeen;
+
+                if (millisSinceBreakHandler >= 5 * 60 * 1000) {
+                    Microbot.log("BreakHandler has been OFF for 5 minutes or more!");
+                    manualLogin = true;
                 }
 
             } catch (Exception ex) {
@@ -212,6 +275,7 @@ public class AutoLoginScript extends Script {
 
 
     protected void shutDown() {
+        manualLogin = false;
         firstRun = true;
     }
 

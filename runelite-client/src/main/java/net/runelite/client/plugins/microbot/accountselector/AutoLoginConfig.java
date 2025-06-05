@@ -62,6 +62,30 @@ public interface AutoLoginConfig extends Config {
         return 0; // Default behavior stays the same
     }
 
+<<<<<<< Updated upstream
+=======
+    @ConfigItem(
+            keyName = "sessionFileName",
+            name = "Session File Name",
+            description = "Custom filename for account session tracking data (e.g., session-data-1.json)",
+            position = 8
+    )
+    default String sessionFileName() {
+        return "account-session-data-freshies.json";
+    }
+
+    @ConfigItem(
+            keyName = "usePersistentSessionData",
+            name = "Use Saved Session State",
+            description = "Start from the lowest-played account and persist turn/activity tracking instead of using config-based toggles.",
+            position = 9
+    )
+    default boolean usePersistentSessionData() {
+        return true;
+    }
+
+
+>>>>>>> Stashed changes
     @ConfigSection(
             name = "Accounts",
             description = "Accounts",

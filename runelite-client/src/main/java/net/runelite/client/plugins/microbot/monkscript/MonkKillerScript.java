@@ -6,7 +6,6 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.MossKiller.MossKillerPlugin;
-import net.runelite.client.plugins.microbot.MossKiller.WildySaferScript;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
@@ -34,9 +33,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static net.runelite.api.Skill.ATTACK;
-import static net.runelite.api.Skill.DEFENCE;
+import static net.runelite.api.ItemID.*;
+import static net.runelite.api.Skill.*;
 import static net.runelite.api.gameval.ItemID.APPLE_PIE;
+import static net.runelite.client.plugins.microbot.util.bank.Rs2Bank.isOpen;
+import static net.runelite.client.plugins.microbot.util.bank.Rs2Bank.openBank1;
 
 public class MonkKillerScript extends Script {
 
@@ -51,8 +52,6 @@ public class MonkKillerScript extends Script {
         this.pluginManager = pluginManager;
     }
 
-    @Inject
-    WildySaferScript wildySaferScript;
     @Inject
     MonkKillerPlugin plugin;
     @Inject
@@ -107,7 +106,8 @@ public class MonkKillerScript extends Script {
                     return;}
 
                 if (Rs2Inventory.isFull()) {
-                    wildySaferScript.doMonkBankingLogic();
+                    Microbot.status = "doing monk banking logic";
+                    doMonkBankingLogic();
                 }
 
                 if (plugin.superJammed) {
@@ -127,10 +127,13 @@ public class MonkKillerScript extends Script {
                                 Microbot.log("Error finding nearest bank: " + ex.getMessage());
                                 return null;
                             });
+
+                    plugin.superJammed = false;
                 }
 
 
                 if (BreakHandlerScript.breakIn > 15 * 60 && flag2) {
+                    Microbot.status = "setting antiban in monk";
                     Rs2Antiban.resetAntibanSettings();
                     Rs2AntibanSettings.naturalMouse = true;
                 Rs2AntibanSettings.simulateMistakes = true;
@@ -180,6 +183,7 @@ public class MonkKillerScript extends Script {
                 }
 
                 if (isInMonkArea() && !underAttack()) {
+                    Microbot.status = "monking";
                     Rs2NpcModel monk = findAvailableMonk();
                     if (monk != null) {
                         Microbot.log("monk is not null, entering attackMonk");
@@ -219,6 +223,55 @@ public class MonkKillerScript extends Script {
             }
         }, 0, 2000, TimeUnit.MILLISECONDS); // Executes every 1000 milliseconds (1 second)
         return true;
+    }
+
+    public void doMonkBankingLogic() {
+
+        Microbot.log("Bank is open: " + isOpen());
+        Rs2Bank.walkToBank();
+        sleep(5000);
+        if (!ShortestPathPlugin.isStartPointSet()) {autoWoodcuttingScript.handleAsynchWalk("Bank");
+            sleepUntil(Rs2Bank::walkToBank1, 160000);}
+        sleep(2000,5000);
+        openBank1();
+        Rs2Bank.depositAll();
+        sleepUntil(Rs2Inventory::isEmpty);
+        Rs2Bank.depositEquipment();
+        sleepUntil(Rs2Equipment::isNaked);
+
+        if (!Rs2Inventory.isEmpty()) {
+            Rs2Bank.depositAll();
+            sleepUntil(Rs2Inventory::isEmpty);
+        }
+
+        if (!Rs2Equipment.isNaked()) {
+            Rs2Bank.depositEquipment();
+            sleepUntil(Rs2Equipment::isNaked);
+        }
+
+
+        if (Rs2Player.getRealSkillLevel(DEFENCE) < 40) {Rs2Bank.withdrawX(ItemID.APPLE_PIE, 6);}
+        sleep(2000);
+        if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {if (Rs2Bank.hasItem(MITHRIL_AXE)) Rs2Bank.withdrawOne(MITHRIL_AXE); else {Rs2Bank.withdrawOne(BRONZE_AXE);}
+        } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
+        Rs2Bank.withdrawOne(TINDERBOX);
+        Rs2Bank.withdrawAndEquip(MONKS_ROBE);
+        Rs2Bank.withdrawAndEquip(MONKS_ROBE_TOP);
+
+        if (!Rs2Inventory.contains(TINDERBOX)) {
+            Rs2Bank.withdrawOne(TINDERBOX);
+        }
+
+        if (Rs2Player.getRealSkillLevel(ATTACK) > 14) {
+            if (Rs2Bank.hasItem(BRONZE_2H_SWORD)){
+                Rs2Bank.withdrawAndEquip(BRONZE_2H_SWORD);}
+            if (Rs2Bank.hasItem(IRON_2H_SWORD)){
+                Rs2Bank.withdrawAndEquip(IRON_2H_SWORD);}
+        }
+
+        if (!Rs2Bank.closeBank()) {
+            Microbot.log("bank wasn't open to be closed");
+        }
     }
 
 
@@ -361,6 +414,7 @@ public class MonkKillerScript extends Script {
 
     @Override
     public void shutdown() {
+        autoWoodcuttingScript.isWalking = false;
         super.shutdown();
     }
 

@@ -34,49 +34,58 @@ public class AccountTrackerOverlay extends OverlayPanel {
 
         List<String> lines = new ArrayList<>();
 
-        long uptimeMillis = plugin.getUptimeMillis();
-        long uptimeHours = uptimeMillis / (1000 * 60 * 60);
-        String formattedUptime = formatDuration(uptimeMillis);
+        long currentSessionMillis = plugin.getUptimeMillis();
+        long currentSessionHours = currentSessionMillis / (1000 * 60 * 60);
+        String formattedCurrentSession = formatDuration(currentSessionMillis);
+
+        long absoluteMillis = plugin.getTotalAbsoluteMillis();
+        String formattedAbsolute = formatDuration(absoluteMillis);
 
         String milestoneLabel = "";
         Color milestoneColor = Color.WHITE;
 
-        if (uptimeHours >= 420) {
+        if (currentSessionHours >= 420) {
             milestoneLabel = "420hrs";
             milestoneColor = Color.RED;
         } else {
-            long base = (uptimeHours / 100) * 100;
-            long offset = uptimeHours - base;
+            long base = (currentSessionHours / 100) * 100;
+            long offset = currentSessionHours - base;
 
-            if (offset == 0) {
-                milestoneLabel = base + "hrs";
-                switch ((int) base) {
-                    case 100:
-                    case 400:
-                        milestoneColor = Color.MAGENTA;
-                        break;
-                    case 200:
-                        milestoneColor = Color.YELLOW;
-                        break;
-                    case 300:
-                        milestoneColor = Color.BLUE;
-                        break;
-                    default:
-                        milestoneColor = Color.WHITE;
-                        break;
+            // Always show milestone for 0 hours and above
+            if (currentSessionHours >= 0) {
+                if (offset == 0) {
+                    milestoneLabel = base + "hrs";
+                    switch ((int) base) {
+                        case 0:
+                            milestoneColor = Color.CYAN; // Color for 0hrs
+                            break;
+                        case 100:
+                        case 400:
+                            milestoneColor = Color.MAGENTA;
+                            break;
+                        case 200:
+                            milestoneColor = Color.YELLOW;
+                            break;
+                        case 300:
+                            milestoneColor = Color.BLUE;
+                            break;
+                        default:
+                            milestoneColor = Color.WHITE;
+                            break;
+                    }
+                } else if (offset <= 72) {
+                    milestoneLabel = base + " + " + offset + "hrs";
+                    if (offset <= 24) milestoneColor = Color.GREEN;
+                    else if (offset <= 48) milestoneColor = Color.ORANGE;
+                    else milestoneColor = Color.YELLOW;
                 }
-            } else if (offset <= 72) {
-                milestoneLabel = base + " + " + offset + "hrs";
-                if (offset <= 24) milestoneColor = Color.GREEN;
-                else if (offset <= 48) milestoneColor = Color.ORANGE;
-                else milestoneColor = Color.YELLOW;
             }
         }
 
-        String milestoneRawLabel = milestoneLabel.isEmpty()
-                ? "" : " - " + milestoneLabel;
-        String header = "ACCOUNT SESSION TRACKER - " + formattedUptime;
-        lines.add(header + milestoneRawLabel);
+        String milestoneRawLabel = milestoneLabel.isEmpty() ? "" : " - " + milestoneLabel;
+
+        String header = "ACC SESSION TRACKER: " + formattedCurrentSession + milestoneRawLabel + " | TOTAL: " + formattedAbsolute;
+        lines.add(header);
 
         for (int i = 0; i < 12; i++) {
             Microbot.AccountSessionData data = Microbot.accountSessionMap.getOrDefault(i, new Microbot.AccountSessionData());
@@ -125,19 +134,35 @@ public class AccountTrackerOverlay extends OverlayPanel {
         y += padding;
 
         for (String line : lines) {
-            if (line.startsWith("ACCOUNT SESSION TRACKER")) {
-                // Draw header
-                graphics.setColor(Color.WHITE);
-                graphics.drawString(header, x, y);
+            if (line.startsWith("ACC SESSION TRACKER:")) {
+                // Split the header to color differently
+                String[] parts = line.split(" \\| ");
+                String sessionPart = parts[0]; // "ACC SESSION TRACKER: XX.XX.XX - milestone"
+                String totalPart = parts.length > 1 ? parts[1] : ""; // "TOTAL: XX.XX.XX"
 
-                // Draw milestone label in color (manually positioned)
-                if (!milestoneLabel.isEmpty()) {
-                    int headerWidth = graphics.getFontMetrics().stringWidth(header);
+                // Draw session part with existing milestone logic
+                if (milestoneRawLabel.isEmpty()) {
+                    graphics.setColor(Color.WHITE);
+                    graphics.drawString(sessionPart, x, y);
+                } else {
+                    String sessionBase = sessionPart.replace(milestoneRawLabel, "");
+                    graphics.setColor(Color.WHITE);
+                    graphics.drawString(sessionBase, x, y);
+
+                    int baseWidth = graphics.getFontMetrics().stringWidth(sessionBase);
                     graphics.setColor(milestoneColor);
-                    graphics.drawString(" - " + milestoneLabel, x + headerWidth, y);
+                    graphics.drawString(milestoneRawLabel, x + baseWidth, y);
                 }
 
-            } else if (line.contains("00NLINE")) {
+                // Draw total part in white (changed from black to white for visibility)
+                if (!totalPart.isEmpty()) {
+                    String sessionPartFull = milestoneRawLabel.isEmpty() ? sessionPart : sessionPart.replace(milestoneRawLabel, "") + milestoneRawLabel;
+                    int sessionWidth = graphics.getFontMetrics().stringWidth(sessionPart);
+                    graphics.setColor(Color.WHITE);
+                    graphics.drawString(" | " + totalPart, x + sessionWidth, y);
+                }
+
+            } else if (line.contains("O0NLINE")) {
                 graphics.setColor(Color.GREEN);
                 graphics.drawString(line, x, y);
             } else if (line.contains("OFFLINE")) {
@@ -153,7 +178,6 @@ public class AccountTrackerOverlay extends OverlayPanel {
 
             y += lineHeight;
         }
-
 
         return new Dimension(maxWidth, y);
     }
@@ -171,4 +195,3 @@ public class AccountTrackerOverlay extends OverlayPanel {
         return String.format("%02d.%02d.%02d", hours, minutes, secs);
     }
 }
-

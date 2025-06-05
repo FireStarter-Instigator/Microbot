@@ -51,7 +51,9 @@ public class BreakHandlerScript extends Script {
         breakIn = Rs2Random.between(config.timeUntilBreakStart() * 60, config.timeUntilBreakEnd() * 60);
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {
             try {
-                
+
+                Microbot.breakHandlerLastSeen = System.currentTimeMillis();
+
                 if (config.breakNow() && !Microbot.pauseAllScripts && !isLockState()) {
                     Microbot.log("Break triggered via config toggle: " + config.breakNow());
                     startBreak();

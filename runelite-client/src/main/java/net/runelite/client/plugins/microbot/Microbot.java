@@ -182,14 +182,17 @@ public class Microbot {
 
     public static class AccountSessionData {
         public long loginTime = -1;
-        public long totalLoginTime = 0; // <--- add this
+        public long totalLoginTime = 0;
         public int startDefXp = -1;
         public int currentDefXp = -1;
         public boolean isOnline = false;
         public boolean isBanned = false;
         public int freshieRoundCount = 0;
         public boolean isFreshie = false;
+        public String lastActivity = ""; // "monks" or "mossies"
     }
+
+    public static long breakHandlerLastSeen = System.currentTimeMillis();
 
     public static Map<Integer, AccountSessionData> accountSessionMap = new HashMap<>();
 
