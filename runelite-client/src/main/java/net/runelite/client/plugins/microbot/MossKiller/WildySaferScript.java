@@ -959,6 +959,7 @@ public class WildySaferScript extends Script {
             if (Rs2Bank.hasItem(MITHRIL_AXE)) {Rs2Bank.withdrawOne(MITHRIL_AXE);
             } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
         }
+        Rs2Bank.withdrawOne(TINDERBOX);
         sleep(900);
         Rs2Bank.closeBank();
     }
