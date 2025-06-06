@@ -5,13 +5,10 @@ import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2ItemModel;
-import net.runelite.client.plugins.microbot.util.player.Rs2Player;
 
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static net.runelite.api.gameval.ItemID.*;
-import static net.runelite.client.plugins.microbot.util.bank.Rs2Bank.isOpen;
 
 
 public class ExampleScript extends Script {
@@ -27,25 +24,8 @@ public class ExampleScript extends Script {
                 if (!Microbot.isLoggedIn()) return;
                 if (!super.run()) return;
 
-                if (!Rs2Player.isInteracting()) {
-                    List<Rs2ItemModel> bones = Rs2Inventory.getBones();
-
-                    for (Rs2ItemModel bone : bones) {
-                        Microbot.status = "Burying " + bone.name;
-
-                        if (Rs2Inventory.hover1(bone)) {
-                            Rs2Player.waitForAnimation(); // wait for bury to start
-                            sleep(200, 250); // simulate reaction time
-                            sleep(400, 600); // short delay before next
-                        } else {
-                            Microbot.log("Failed to hover over: " + bone.name);
-                        }
-                    }
-                }
-                sleep(1000,3000);
-                Microbot.log("Bank is open: " + isOpen());
-                //ShortestPathPlugin.walkToViaPanel(Rs2Bank.getNearestBank().getWorldPoint());
-                sleep(1111);
+               useApplePieOrHalf();
+               sleep(5000);
             } catch (Exception ex) {
                 System.out.println("Error en loop: " + ex.getMessage());
             }
@@ -54,6 +34,19 @@ public class ExampleScript extends Script {
 
         return true;
     }
+
+    private void useApplePieOrHalf() {
+        Rs2ItemModel applePie = Rs2Inventory.get(APPLE_PIE);
+        Rs2ItemModel halfOfApplePie = Rs2Inventory.get(HALF_AN_APPLE_PIE);
+
+        Microbot.log("entering manual eat mode");
+        if (applePie != null) {
+            Rs2Inventory.hover1(applePie);
+        } else if (halfOfApplePie != null) {
+            Rs2Inventory.hover1(halfOfApplePie);
+        }
+    }
+
 
     private void burnLog() {
             Rs2Inventory.waitForInventoryChanges(() -> {

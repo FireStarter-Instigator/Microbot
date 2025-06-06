@@ -62,8 +62,6 @@ public interface AutoLoginConfig extends Config {
         return 0; // Default behavior stays the same
     }
 
-<<<<<<< Updated upstream
-=======
     @ConfigItem(
             keyName = "sessionFileName",
             name = "Session File Name",
@@ -85,7 +83,6 @@ public interface AutoLoginConfig extends Config {
     }
 
 
->>>>>>> Stashed changes
     @ConfigSection(
             name = "Accounts",
             description = "Accounts",
