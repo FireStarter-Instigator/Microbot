@@ -3,11 +3,8 @@ package net.runelite.client.plugins.microbot.accountselector;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
-<<<<<<< Updated upstream
-=======
 import lombok.Getter;
 import lombok.Setter;
->>>>>>> Stashed changes
 import net.runelite.client.plugins.microbot.Microbot;
 
 import java.io.File;
@@ -20,16 +17,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class AccountSessionPersistence {
-    private static final String SAVE_FILE = "account-session-data.json";
+    @Setter
+    private static String fileName = null;
     private static final Gson gson = new Gson();
     private static final Type mapType = new TypeToken<Map<Integer, Microbot.AccountSessionData>>(){}.getType();
-<<<<<<< Updated upstream
-
-    public static void saveSessionMap() {
-        try (FileWriter writer = new FileWriter(SAVE_FILE)) {
-            gson.toJson(Microbot.accountSessionMap, writer);
-            Microbot.log("Session map saved.");
-=======
     @Setter
     @Getter
     private static long totalPluginRuntime = 0;
@@ -50,28 +41,23 @@ public class AccountSessionPersistence {
 
             writer.write(root.toString());
             Microbot.log("Session map saved to: " + fileName);
->>>>>>> Stashed changes
         } catch (Exception e) {
             Microbot.log("Failed to save session map: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
-
     public static void loadSessionMap() {
-        File file = new File(SAVE_FILE);
+        if (fileName == null) {
+            Microbot.log("No session file name set, skipping load.");
+            return;
+        }
+        File file = new File(fileName);
         if (!file.exists()) {
-            Microbot.log("No previous session map found. Starting fresh.");
+            Microbot.log("No session file found at: " + fileName);
             return;
         }
 
-<<<<<<< Updated upstream
-        try (FileReader reader = new FileReader(file)) {
-            Map<Integer, Microbot.AccountSessionData> loadedMap = gson.fromJson(reader, mapType);
-            if (loadedMap != null) {
-                Microbot.accountSessionMap = new HashMap<>(loadedMap);
-                Microbot.log("Loaded saved session data");
-=======
         try {
             String content = new String(Files.readAllBytes(Paths.get(fileName)));
 
@@ -95,12 +81,13 @@ public class AccountSessionPersistence {
                     }
                     totalPluginRuntime = 0; // Reset for old files
                 }
->>>>>>> Stashed changes
             }
 
             Microbot.log("Loaded saved session data from: " + fileName);
         } catch (Exception e) {
+            Microbot.log("Failed to load session data: " + e.getMessage());
             e.printStackTrace();
         }
     }
+
 }
