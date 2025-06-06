@@ -79,7 +79,7 @@ public class MonkKillerPlugin extends Plugin {
 
     @Subscribe
     public void onGameTick(GameTick event) {
-        if (!Rs2Player.isMoving() && !Rs2Player.isAnimating()) {
+        if (!Rs2Player.isMoving() && !Rs2Player.isAnimating() && Microbot.monkKillerOn) {
             tickCount++;
         } else {
             tickCount = 0;
