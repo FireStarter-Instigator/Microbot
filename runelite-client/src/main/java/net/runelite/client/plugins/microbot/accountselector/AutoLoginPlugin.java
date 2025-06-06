@@ -85,10 +85,6 @@ public class AutoLoginPlugin extends Plugin {
             overlayManager.add(accountTrackerOverlay);
         }
         startTimeMillis = System.currentTimeMillis();
-<<<<<<< Updated upstream
-        AccountSessionPersistence.loadSessionMap();
-        scheduledExecutorService.scheduleWithFixedDelay(AccountSessionPersistence::saveSessionMap, 5, 5, TimeUnit.MINUTES); // Initial delay: 5m, Repeat: every 5m
-=======
         pluginStartTimeMillis = System.currentTimeMillis();
         String configFileName = autoLoginConfig.sessionFileName();
         AccountSessionPersistence.setFileName(configFileName);
@@ -108,7 +104,6 @@ public class AutoLoginPlugin extends Plugin {
         // 🟡 Optional: write one time immediately to ensure file gets created on first launch
         updateAbsoluteRuntime();
         AccountSessionPersistence.saveSessionMap();
->>>>>>> Stashed changes
     }
 
     protected void shutDown() {
