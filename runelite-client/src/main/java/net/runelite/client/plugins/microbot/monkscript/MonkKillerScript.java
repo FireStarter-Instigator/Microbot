@@ -111,28 +111,6 @@ public class MonkKillerScript extends Script {
                     doMonkBankingLogic();
                 }
 
-                if (plugin.superJammed) {
-                    Microbot.log("Super jammed — walking to nearest bank to recover");
-                    Microbot.status = "Unjamming";
-                    CompletableFuture
-                            .supplyAsync(Rs2Bank::getNearestBank)
-                            .thenAccept(nearestBank -> {
-                                if (nearestBank != null) {
-                                    Microbot.log("Walking to: " + nearestBank.name());
-                                    ShortestPathPlugin.walkToViaPanel(nearestBank.getWorldPoint());
-                                } else {
-                                    Microbot.log("No nearby bank found.");
-                                }
-                            })
-                            .exceptionally(ex -> {
-                                Microbot.log("Error finding nearest bank: " + ex.getMessage());
-                                return null;
-                            });
-
-                    plugin.superJammed = false;
-                }
-
-
                 if (BreakHandlerScript.breakIn > 15 * 60 && flag2) {
                     Microbot.status = "setting antiban in monk";
                     Rs2Antiban.resetAntibanSettings();
@@ -218,6 +196,26 @@ public class MonkKillerScript extends Script {
                     } else {Microbot.log("attacking Monk is null");}
                 }
                 Rs2Player.eatAt(50);
+                if (plugin.superJammed) {
+                    Microbot.log("Super jammed — walking to nearest bank to recover");
+                    Microbot.status = "Unjamming";
+                    CompletableFuture
+                            .supplyAsync(Rs2Bank::getNearestBank)
+                            .thenAccept(nearestBank -> {
+                                if (nearestBank != null) {
+                                    Microbot.log("Walking to: " + nearestBank.name());
+                                    ShortestPathPlugin.walkToViaPanel(nearestBank.getWorldPoint());
+                                } else {
+                                    Microbot.log("No nearby bank found.");
+                                }
+                            })
+                            .exceptionally(ex -> {
+                                Microbot.log("Error finding nearest bank: " + ex.getMessage());
+                                return null;
+                            });
+
+                    plugin.superJammed = false;
+                }
             } catch (Exception ex) {
                 Microbot.log("Fatal error in scheduled task: " + ex.getClass().getSimpleName() + ": " + ex.getMessage());
                 System.out.println(ex.getMessage());
