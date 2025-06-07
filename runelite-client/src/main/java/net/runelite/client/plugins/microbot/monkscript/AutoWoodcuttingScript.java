@@ -61,6 +61,7 @@ public class AutoWoodcuttingScript extends Script {
     private boolean flag3 = false;
     private boolean freshieRound = false;
     public volatile boolean isWalking = false;
+    public boolean axeError = false;
     public boolean run() {
         Rs2Antiban.resetAntibanSettings();
         Rs2Antiban.antibanSetupTemplates.applyWoodcuttingSetup();
@@ -82,7 +83,7 @@ public class AutoWoodcuttingScript extends Script {
                     Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
                     freshieRound = true;
                     return;}
-                if (!Rs2Inventory.contains(TINDERBOX)) {
+                if (!Rs2Inventory.contains(TINDERBOX) || axeError) {
                     Rs2Bank.walkToBank();
                     Rs2Bank.openBank();
                     Rs2Bank.depositAll();
@@ -94,6 +95,7 @@ public class AutoWoodcuttingScript extends Script {
                         sleepUntil(Rs2Bank::walkToBank1, 160000);}
                     sleep(2000,5000);
                     Rs2Bank.openBank1();
+                    Rs2Bank.depositAll();
                     if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {if (Rs2Bank.hasItem(MITHRIL_AXE)) Rs2Bank.withdrawOne(MITHRIL_AXE); else {Rs2Bank.withdrawOne(BRONZE_AXE);}
                     } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
                     Rs2Bank.withdrawOne(TINDERBOX);
@@ -104,6 +106,7 @@ public class AutoWoodcuttingScript extends Script {
                         Rs2Bank.withdrawOne(TINDERBOX);
                         Rs2Bank.closeBank();
                     }
+                    axeError = false;
                     Rs2Walker.walkTo(newWcArea); //wc area
                 }
 
@@ -135,12 +138,14 @@ public class AutoWoodcuttingScript extends Script {
                     if (!Rs2Equipment.hasEquippedContains("axe")) {
                         Rs2Bank.walkToBank1();
                         Rs2Bank.openBank1();
+                        Rs2Bank.depositAll();
                         sleep(4000,6000);
                         if (Rs2Player.getRealSkillLevel(WOODCUTTING) > 20) {if (Rs2Bank.hasItem(MITHRIL_AXE)) Rs2Bank.withdrawOne(MITHRIL_AXE); else {Rs2Bank.withdrawOne(BRONZE_AXE);}
                         } else {Rs2Bank.withdrawOne(BRONZE_AXE);}
+                        Rs2Bank.withdrawOne(TINDERBOX);
                         sleep(2000);
                         Rs2Bank.closeBank();
-                        if (Rs2Inventory.hasItem("axe")) Rs2Walker.walkTo(newWcArea);
+                        if (Rs2Inventory.hasItem("axe")) {Rs2Walker.walkTo(newWcArea);}
                         return;
                     }
                 }

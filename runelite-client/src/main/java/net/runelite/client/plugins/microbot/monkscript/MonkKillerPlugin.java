@@ -102,8 +102,12 @@ public class MonkKillerPlugin extends Plugin {
                 //Microbot.log("cannot light fire registered in plugin");
                 autoWoodcuttingScript.cannotLightFire = true;
             }
+
+            if (message.equals("you need an axe to chop down this tree.") || message.equals("you do not have an axe which you have the woodcutting level to use.")){
+                autoWoodcuttingScript.axeError = true;
+            }
         }
-    }
+        }
 
     @Override
     protected void startUp() throws AWTException {
