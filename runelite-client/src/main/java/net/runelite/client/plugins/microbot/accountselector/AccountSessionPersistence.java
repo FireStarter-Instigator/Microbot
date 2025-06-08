@@ -13,6 +13,7 @@ import java.io.FileWriter;
 import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -33,19 +34,33 @@ public class AccountSessionPersistence {
             Microbot.log("Session map not saved: no file name set.");
             return;
         }
-        try (FileWriter writer = new FileWriter(fileName)) {
+
+        String tmpFile = fileName + ".tmp";
+
+        try (FileWriter writer = new FileWriter(tmpFile)) {
             // Wrap the existing data with total runtime
             JsonObject root = new JsonObject();
             root.addProperty("totalPluginRuntime", totalPluginRuntime);
             root.add("accounts", gson.toJsonTree(Microbot.accountSessionMap));
 
             writer.write(root.toString());
-            Microbot.log("Session map saved to: " + fileName);
+            writer.flush();
         } catch (Exception e) {
-            Microbot.log("Failed to save session map: " + e.getMessage());
+            Microbot.log("Failed to write temp session file: " + e.getMessage());
+            e.printStackTrace();
+            return;
+        }
+
+        try {
+            Files.copy(Paths.get(fileName), Paths.get(fileName + ".bak"), StandardCopyOption.REPLACE_EXISTING);
+            Files.move(Paths.get(tmpFile), Paths.get(fileName), StandardCopyOption.REPLACE_EXISTING);
+            Microbot.log("Session map safely saved to: " + fileName + " at " + java.time.LocalTime.now());
+        } catch (Exception e) {
+            Microbot.log("Failed to replace original session file: " + e.getMessage());
             e.printStackTrace();
         }
     }
+
 
     public static void loadSessionMap() {
         if (fileName == null) {
