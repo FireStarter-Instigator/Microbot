@@ -157,7 +157,7 @@ public class AccountTrackerOverlay extends OverlayPanel {
                 // Draw total part in white (changed from black to white for visibility)
                 if (!totalPart.isEmpty()) {
                     String sessionPartFull = milestoneRawLabel.isEmpty() ? sessionPart : sessionPart.replace(milestoneRawLabel, "") + milestoneRawLabel;
-                    int sessionWidth = graphics.getFontMetrics().stringWidth(sessionPart);
+                    int sessionWidth = graphics.getFontMetrics().stringWidth(sessionPartFull); // FIXED: Use sessionPartFull instead of sessionPart
                     graphics.setColor(Color.WHITE);
                     graphics.drawString(" | " + totalPart, x + sessionWidth, y);
                 }
