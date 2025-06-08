@@ -38,7 +38,6 @@ public class AccountSessionPersistence {
         String tmpFile = fileName + ".tmp";
 
         try (FileWriter writer = new FileWriter(tmpFile)) {
-            // Wrap the existing data with total runtime
             JsonObject root = new JsonObject();
             root.addProperty("totalPluginRuntime", totalPluginRuntime);
             root.add("accounts", gson.toJsonTree(Microbot.accountSessionMap));
@@ -52,7 +51,12 @@ public class AccountSessionPersistence {
         }
 
         try {
-            Files.copy(Paths.get(fileName), Paths.get(fileName + ".bak"), StandardCopyOption.REPLACE_EXISTING);
+            // Only create backup if original file exists
+            File originalFile = new File(fileName);
+            if (originalFile.exists()) {
+                Files.copy(Paths.get(fileName), Paths.get(fileName + ".bak"), StandardCopyOption.REPLACE_EXISTING);
+            }
+
             Files.move(Paths.get(tmpFile), Paths.get(fileName), StandardCopyOption.REPLACE_EXISTING);
             Microbot.log("Session map safely saved to: " + fileName + " at " + java.time.LocalTime.now());
         } catch (Exception e) {
@@ -60,7 +64,6 @@ public class AccountSessionPersistence {
             e.printStackTrace();
         }
     }
-
 
     public static void loadSessionMap() {
         if (fileName == null) {
