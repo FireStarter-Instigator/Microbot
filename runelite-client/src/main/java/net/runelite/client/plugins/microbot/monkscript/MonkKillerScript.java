@@ -214,7 +214,7 @@ public class MonkKillerScript extends Script {
                                 return null;
                             });
 
-                    plugin.superJammed = false;
+                    Microbot.log("end of plugin.superjammed, moving via panel method");
                 }
             } catch (Exception ex) {
                 Microbot.log("Fatal error in scheduled task: " + ex.getClass().getSimpleName() + ": " + ex.getMessage());

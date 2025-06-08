@@ -69,7 +69,7 @@ public interface AutoLoginConfig extends Config {
             position = 8
     )
     default String sessionFileName() {
-        return "account-session-data-freshies.json";
+        return "account-session-data.json";
     }
 
     @ConfigItem(
