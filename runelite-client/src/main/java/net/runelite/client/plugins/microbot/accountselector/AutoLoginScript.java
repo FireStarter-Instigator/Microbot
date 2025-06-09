@@ -122,6 +122,12 @@ public class AutoLoginScript extends Script {
                         return;
                     }
 
+                    Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
+                    if (data == null) {
+                        data = new Microbot.AccountSessionData();
+                        Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
+                    }
+
                     if (blacklistedAccounts.contains(Microbot.activeAccountIndex)) {
                         Microbot.log("Account index " + Microbot.activeAccountIndex + " is blacklisted, skipping login.");
                         Microbot.activeAccountIndex++;
@@ -142,7 +148,6 @@ public class AutoLoginScript extends Script {
 
                     // Replace the activity switching logic with this:
 
-                    Microbot.AccountSessionData data = Microbot.accountSessionMap.getOrDefault(Microbot.activeAccountIndex, new Microbot.AccountSessionData());
                     boolean runMossKiller;
 
                     // Check if this account already has an activity set for this rotation

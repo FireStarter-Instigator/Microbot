@@ -896,7 +896,17 @@ public class WildySaferScript extends Script {
                             stopMossKillerPlugin();
                             return;
                         } else {
-                            Microbot.log("Missing required equipment in the bank. Skipping once.");
+                            Microbot.log("Missing required equipment in the bank. Skipping once. Activating equipment.");
+                            Rs2Bank.depositEquipment();
+                            sleep(2000);
+                            Rs2Bank.withdrawAndEquip(AMULET_OF_MAGIC);
+                            sleep(2000);
+                            Rs2Bank.withdrawAndEquip(STAFF_OF_FIRE);
+                            sleep(2000);
+                            Rs2Bank.withdrawAndEquip(capeId);
+                            sleep(2000);
+                            if (Rs2Equipment.isEquipped(STAFF_OF_FIRE, WEAPON)) {return;}
+                            sleep(2000);
                             missingEquipmentOnce = true;
                             return;
                         }
@@ -970,9 +980,7 @@ public class WildySaferScript extends Script {
         // Check if player is wearing the required items
         return Rs2Equipment.hasEquipped(AMULET_OF_MAGIC)
                 && Rs2Equipment.hasEquipped(STAFF_OF_FIRE)
-                && Rs2Equipment.hasEquipped(capeId)
-                && Rs2Equipment.hasEquipped(LEATHER_BOOTS)
-                && Rs2Equipment.hasEquipped(LEATHER_VAMBRACES);
+                && Rs2Equipment.hasEquipped(capeId);
     }
 
 
