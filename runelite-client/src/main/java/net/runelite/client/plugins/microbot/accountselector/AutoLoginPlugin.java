@@ -16,6 +16,8 @@ import net.runelite.client.ui.overlay.OverlayManager;
 
 import javax.inject.Inject;
 import java.awt.*;
+import java.io.File;
+import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -23,7 +25,7 @@ import java.util.concurrent.TimeUnit;
         name = PluginDescriptor.Mocrosoft + "AutoLogin",
         description = "Microbot autologin plugin",
         tags = {"account", "microbot", "login"},
-        enabledByDefault = false
+        enabledByDefault = true
 )
 @Slf4j
 public class AutoLoginPlugin extends Plugin {
@@ -86,7 +88,7 @@ public class AutoLoginPlugin extends Plugin {
         }
         startTimeMillis = System.currentTimeMillis();
         pluginStartTimeMillis = System.currentTimeMillis();
-        String configFileName = autoLoginConfig.sessionFileName();
+        String configFileName = getSessionFileName();
         AccountSessionPersistence.setFileName(configFileName);
 
         // Try to load session data if file exists
@@ -104,6 +106,44 @@ public class AutoLoginPlugin extends Plugin {
         // 🟡 Optional: write one time immediately to ensure file gets created on first launch
         updateAbsoluteRuntime();
         AccountSessionPersistence.saveSessionMap();
+    }
+
+    private String getSessionFileName() {
+        try {
+            // Get the JAR file name
+            String jarPath = getClass().getProtectionDomain().getCodeSource().getLocation().getPath();
+            String jarName = new File(jarPath).getName();
+
+            // Remove .jar extension and clean for filename
+            String baseName = jarName.replaceAll("\\.jar$", "");
+            String cleanJarName = baseName.replaceAll("[^a-zA-Z0-9]", "_").toLowerCase();
+
+            // Safeguard: Add first 3 letters of first username from accounts.json
+            String usernamePrefix = "";
+            try {
+                Map<String, AccountCredentials> accountData = AutoLoginConfig.loadAccountData("accounts.json");
+                if (!accountData.isEmpty()) {
+                    // Get the first account (index 0, or the lowest available index)
+                    AccountCredentials firstAccount = accountData.get("0");
+                    if (firstAccount == null) {
+                        // If no index 0, get the first available account
+                        firstAccount = accountData.values().iterator().next();
+                    }
+
+                    if (firstAccount != null && firstAccount.getUsername() != null) {
+                        String username = firstAccount.getUsername().toLowerCase();
+                        usernamePrefix = "_" + username.substring(0, Math.min(3, username.length()));
+                    }
+                }
+            } catch (Exception e) {
+                Microbot.log("Could not read first username for session filename: " + e.getMessage());
+            }
+
+            return "session_" + cleanJarName + usernamePrefix + ".json";
+
+        } catch (Exception e) {
+            return "session_default.json";
+        }
     }
 
     protected void shutDown() {

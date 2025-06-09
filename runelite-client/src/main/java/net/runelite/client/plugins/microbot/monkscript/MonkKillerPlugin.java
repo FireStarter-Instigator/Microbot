@@ -27,7 +27,7 @@ import java.util.concurrent.ScheduledFuture;
         name = PluginDescriptor.Bee + "Monk Killer",
         description = "Kills monks for training defense pure",
         tags = {"monks", "combat", "training"},
-        enabledByDefault = false
+        enabledByDefault = true
 )
 
 @Slf4j

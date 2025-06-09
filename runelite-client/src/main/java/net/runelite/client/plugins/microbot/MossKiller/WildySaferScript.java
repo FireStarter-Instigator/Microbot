@@ -143,14 +143,14 @@ public class WildySaferScript extends Script {
                     Microbot.monkKillerOn = true;
                 }
 
-                if (BreakHandlerScript.breakIn <= 420) {
+                if (BreakHandlerScript.breakIn <= 300) {
                     Microbot.status = "preparing for monks";
                     sleepUntil(() -> !Rs2Player.isMoving());
                     stopPlayerMonitorPluginBlocking();
                     doMonkBankingLogic();
                     walkTo(monkPoint);
                     if(Rs2Inventory.contains(BIG_BONES)) {doMonkBankingLogic();}
-                    sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 420000);
+                    sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 300000);
                     startPlayerMonitorPluginBlocking();
                     freshieRound = false;
                     stopMossKillerPlugin();

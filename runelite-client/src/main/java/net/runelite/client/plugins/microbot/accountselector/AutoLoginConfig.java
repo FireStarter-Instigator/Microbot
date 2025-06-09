@@ -1,178 +1,133 @@
 package net.runelite.client.plugins.microbot.accountselector;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
-import net.runelite.client.config.ConfigSection;
+
+import java.util.HashMap;
+import java.util.Map;
 
 @ConfigGroup("AutoLoginConfig")
 public interface AutoLoginConfig extends Config {
-    @ConfigSection(
-            name = "General",
-            description = "General",
-            position = 1,
-            closedByDefault = false
-    )
-    String generalSection = "general";
-
-    @ConfigItem(
-            keyName = "World",
-            name = "World",
-            description = "World",
-            position = 0,
-            section = generalSection
-    )
-    default int world() { return 360; }
-
-    @ConfigItem(
-            keyName = "Is Member",
-            name = "Is Member",
-            description = "use Member worlds",
-            position = 0,
-            section = generalSection
-    )
-    default boolean isMember() { return false; }
-
-    @ConfigItem(
-            keyName = "RandomWorld",
-            name = "RandomWorld",
-            description = "use random worlds",
-            position = 0,
-            section = generalSection
-    )
-    default boolean useRandomWorld() { return true; }
-
-    @ConfigItem(
-            keyName = "invertMossToggle",
-            name = "Invert MossKiller Start",
-            description = "Start MossKiller before MonkKiller instead of after",
-            position = 3
-    )
-    default boolean invertMossToggle() {
-        return false;
-    }
-
-    @ConfigItem(
-            keyName = "startingAccountIndex",
-            name = "Starting Account Index",
-            description = "Which account index to start with (0-11)",
-            position = 4
-    )
-    default int startingAccountIndex() {
-        return 0; // Default behavior stays the same
-    }
-
-    @ConfigItem(
-            keyName = "sessionFileName",
-            name = "Session File Name",
-            description = "Custom filename for account session tracking data (e.g., session-data-1.json)",
-            position = 8
-    )
-    default String sessionFileName() {
-        return "account-session-data.json";
-    }
 
     @ConfigItem(
             keyName = "usePersistentSessionData",
-            name = "Use Saved Session State",
-            description = "Start from the lowest-played account and persist turn/activity tracking instead of using config-based toggles.",
-            position = 9
+            name = "Use Persistent Session Data",
+            description = "Use persistent session data"
     )
     default boolean usePersistentSessionData() {
         return true;
     }
 
-
-    @ConfigSection(
-            name = "Accounts",
-            description = "Accounts",
-            position = 2,
-            closedByDefault = true
+    @ConfigItem(
+            keyName = "useRandomWorld",
+            name = "Use Random World",
+            description = "Use random world selection"
     )
-    String accountsSection = "accounts";
+    default boolean useRandomWorld() {
+        return true;
+    }
 
-    // Account 1
-    @ConfigItem(keyName = "account1Username", name = "Account 1 Username", description = "", section = accountsSection
+    @ConfigItem(
+            keyName = "world",
+            name = "World",
+            description = "Specific world to use if not random"
     )
-    default String account1Username() { return "rich.tomie960498@outlook.com"; }
+    default int world() {
+        return 301;
+    }
 
-    @ConfigItem(keyName = "account1Password", name = "Account 1 Password", description = "", section = accountsSection)
-    default String account1Password() { return "tpakg3il"; }
+    @ConfigItem(
+            keyName = "isMember",
+            name = "Is Member",
+            description = "Whether the account is a member"
+    )
+    default boolean isMember() {
+        return false;
+    }
 
-    // Account 2
-    @ConfigItem(keyName = "account2Username", name = "Account 2 Username", description = "", section = accountsSection)
-    default String account2Username() { return "drema.gibbs89232@hotmail.com"; }
+    @ConfigItem(
+            keyName = "invertMossToggle",
+            name = "Invert Moss Toggle",
+            description = "Invert moss toggle logic"
+    )
+    default boolean invertMossToggle() {
+        return false;
+    }
 
-    @ConfigItem(keyName = "account2Password", name = "Account 2 Password", description = "", section = accountsSection)
-    default String account2Password() { return "envg0hle"; }
+    // Static utility method to load account data from resources
+    static Map<String, AccountCredentials> loadAccountData(String fileName) {
+        if (fileName == null || fileName.trim().isEmpty()) {
+            System.err.println("No account data file specified");
+            return new HashMap<>();
+        }
 
-    // Account 3
-    @ConfigItem(keyName = "account3Username", name = "Account 3 Username", description = "", section = accountsSection)
-    default String account3Username() { return "milly.allison50350@outlook.com"; }
+        try {
+            // Load from classpath (resources folder)
+            ClassLoader classLoader = AutoLoginConfig.class.getClassLoader();
+            java.io.InputStream inputStream = classLoader.getResourceAsStream(fileName);
 
-    @ConfigItem(keyName = "account3Password", name = "Account 3 Password", description = "", section = accountsSection)
-    default String account3Password() { return "cm9fmr0a"; }
+            if (inputStream == null) {
+                System.err.println("Account data file not found in resources: " + fileName);
+                return new HashMap<>();
+            }
 
-    // Account 4
-    @ConfigItem(keyName = "account4Username", name = "Account 4 Username", description = "", section = accountsSection)
-    default String account4Username() { return "baker.graydon103936@mail.com"; }
+            // Read the input stream to string
+            String jsonContent = new String(inputStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            inputStream.close();
 
-    @ConfigItem(keyName = "account4Password", name = "Account 4 Password", description = "", section = accountsSection)
-    default String account4Password() { return "116cjdtr"; }
+            Map<String, AccountCredentials> result = parseAccountDataFromJson(jsonContent);
+            System.out.println("Successfully loaded " + result.size() + " accounts from resource: " + fileName);
+            return result;
 
-    // Account 5
-    @ConfigItem(keyName = "account5Username", name = "Account 5 Username", description = "", section = accountsSection)
-    default String account5Username() { return "baxter.ernestine177480@outlook.com"; }
+        } catch (Exception e) {
+            System.err.println("Failed to load account data from resource: " + e.getMessage());
+            e.printStackTrace();
+            return new HashMap<>();
+        }
+    }
 
-    @ConfigItem(keyName = "account5Password", name = "Account 5 Password", description = "", section = accountsSection)
-    default String account5Password() { return "xcl7ngcl"; }
+    // Helper method to parse JSON
+    static Map<String, AccountCredentials> parseAccountDataFromJson(String json) {
+        Map<String, AccountCredentials> result = new HashMap<>();
 
-    // Account 6
-    @ConfigItem(keyName = "account6Username", name = "Account 6 Username", description = "", section = accountsSection)
-    default String account6Username() { return "mejia.gwyn46872@gmail.com"; }
+        try {
+            JsonParser parser = new JsonParser();
+            JsonObject rootObject = parser.parse(json).getAsJsonObject();
 
-    @ConfigItem(keyName = "account6Password", name = "Account 6 Password", description = "", section = accountsSection)
-    default String account6Password() { return "5ikld7gq"; }
+            // Check if accountData exists and is an array
+            if (!rootObject.has("accountData")) {
+                System.err.println("No 'accountData' field found in JSON");
+                return result;
+            }
 
-    // Account 7
-    @ConfigItem(keyName = "account7Username", name = "Account 7 Username", description = "", section = accountsSection)
-    default String account7Username() { return "casper.vance41080@yahoo.com"; }
+            JsonArray accountDataArray = rootObject.getAsJsonArray("accountData");
 
-    @ConfigItem(keyName = "account7Password", name = "Account 7 Password", description = "", section = accountsSection)
-    default String account7Password() { return "kelhjm59"; }
+            // Iterate through each account entry
+            for (JsonElement element : accountDataArray) {
+                JsonObject accountObject = element.getAsJsonObject();
 
-    // Account 8
-    @ConfigItem(keyName = "account8Username", name = "Account 8 Username", description = "", section = accountsSection)
-    default String account8Username() { return "knight.nan24304@yahoo.com"; }
+                // Each object should have one key (the index) with credentials as value
+                for (Map.Entry<String, JsonElement> entry : accountObject.entrySet()) {
+                    String index = entry.getKey();
+                    JsonObject credentials = entry.getValue().getAsJsonObject();
 
-    @ConfigItem(keyName = "account8Password", name = "Account 8 Password", description = "", section = accountsSection)
-    default String account8Password() { return "ordyhb5u"; }
+                    String username = credentials.get("username").getAsString();
+                    String password = credentials.get("password").getAsString();
 
-    // Account 9
-    @ConfigItem(keyName = "account9Username", name = "Account 9 Username", description = "", section = accountsSection)
-    default String account9Username() { return "acosta.jayvion4080@aol.com"; }
+                    result.put(index, new AccountCredentials(username, password));
+                }
+            }
 
-    @ConfigItem(keyName = "account9Password", name = "Account 9 Password", description = "", section = accountsSection)
-    default String account9Password() { return "1jxvi3m8"; }
+        } catch (Exception e) {
+            System.err.println("Error parsing account data JSON: " + e.getMessage());
+            e.printStackTrace();
+        }
 
-    // Account 10
-    @ConfigItem(keyName = "account10Username", name = "Account 10 Username", description = "", section = accountsSection)
-    default String account10Username() { return "malik.woodard36120@aol.com"; }
-
-    @ConfigItem(keyName = "account10Password", name = "Account 10 Password", description = "", section = accountsSection)
-    default String account10Password() { return "kxshuvif"; }
-
-    // Account 11
-    @ConfigItem(keyName = "account11Username", name = "Account 11 Username", description = "", position = 10, section = accountsSection)
-    default String account11Username() { return "ari.pineda87300@outlook.com"; }
-
-    @ConfigItem(keyName = "account11Password", name = "Account 11 Password", description = "", position = 11, section = accountsSection)
-    default String account11Password() { return "mrk5wr3k"; }
-
-    // Account 12
-    @ConfigItem(keyName = "account12Username", name = "Account 12 Username", description = "", position = 12, section = accountsSection)
-    default String account12Username() { return "morales.nina236880@outlook.com"; }
-
-    @ConfigItem(keyName = "account12Password", name = "Account 12 Password", description = "", position = 13, section = accountsSection)
-    default String account12Password() { return "vtsdzjlf"; }
+        return result;
+    }
 }
