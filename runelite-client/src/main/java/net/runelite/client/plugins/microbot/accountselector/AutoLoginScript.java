@@ -234,14 +234,25 @@ public class AutoLoginScript extends Script {
                             Microbot.log("Login time preserved for account " + Microbot.activeAccountIndex);
                         }
 
+                    if (Microbot.isLoggedIn() && Microbot.getClient().getLocalPlayer() != null) {
                         if (data.startDefXp == -1) {
                             int defXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE);
-                            data.startDefXp = Math.max(0, defXp);
+                            data.startDefXp = defXp;
+                            Microbot.log("Setting startDefXp = " + defXp + " for acc " + Microbot.activeAccountIndex);
                         }
 
-                        if (Microbot.getClient().getRealSkillLevel(Skill.DEFENCE) < 20) {
-                            data.isFreshie = true;
+                        // Only set freshie = true if we're *sure*
+                        if (!data.isFreshie) {
+                            int defLevel = Microbot.getClient().getRealSkillLevel(Skill.DEFENCE);
+                            int defXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE);
+                            if (defLevel < 20 && defXp < 8000) { // be conservative
+                                data.isFreshie = true;
+                                Microbot.log("Marked account " + Microbot.activeAccountIndex + " as freshie (level=" + defLevel + ", xp=" + defXp + ")");
+                            } else {
+                                Microbot.log("Account " + Microbot.activeAccountIndex + " is NOT freshie (level=" + defLevel + ", xp=" + defXp + ")");
+                            }
                         }
+                    }
 
                         data.isOnline = true;
                         Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
