@@ -24,61 +24,38 @@ public class AutoLoginScript extends Script {
             try {
                 if (!super.run()) return;
 
-                if (firstRun && autoLoginConfig.usePersistentSessionData()) {
-                    // Find the last account that was online
-                    int lastOnlineAccount = -1;
-                    for (Map.Entry<Integer, Microbot.AccountSessionData> entry : Microbot.accountSessionMap.entrySet()) {
-                        if (entry.getValue().isOnline) {
-                            lastOnlineAccount = Math.max(lastOnlineAccount, entry.getKey());
-                        }
-                    }
+                if (firstRun) {
+                    Microbot.log("First run detected, building fresh playtime queue...");
 
-                    // Find accounts with lowest playtime, but prefer the one after the last online account
-                    int bestNonFreshieIndex = -1;
-                    long minNonFreshieTime = Long.MAX_VALUE;
+                    // Check if persistent session data is available
+                    boolean hasPersistentData = autoLoginConfig.usePersistentSessionData() &&
+                            Microbot.accountSessionMap != null &&
+                            !Microbot.accountSessionMap.isEmpty();
 
-                    int bestFreshieIndex = -1;
-                    long minFreshieTime = Long.MAX_VALUE;
+                    if (hasPersistentData) {
+                        // Always build a fresh queue on restart
+                        Microbot.buildPlaytimeQueue();
+                        Microbot.usePlaytimeQueue = true;
+                        Microbot.queueUsageCount = 0;
 
-                    // Get all account indices and sort them to ensure consistent ordering
-                    List<Integer> accountIndices = new ArrayList<>(Microbot.accountSessionMap.keySet());
-                    Collections.sort(accountIndices);
-
-                    for (Integer index : accountIndices) {
-                        Microbot.AccountSessionData data = Microbot.accountSessionMap.get(index);
-                        long time = data.totalLoginTime;
-                        boolean isFreshie = data.isFreshie;
-
-                        if (!isFreshie) {
-                            // For non-freshies: prefer lower playtime, but if tied, prefer account after last online
-                            if (time < minNonFreshieTime ||
-                                    (time == minNonFreshieTime && shouldPreferThisAccount(index, bestNonFreshieIndex, lastOnlineAccount))) {
-                                minNonFreshieTime = time;
-                                bestNonFreshieIndex = index;
-                            }
+                        // Select first account from the new queue
+                        if (!Microbot.playtimeQueue.isEmpty()) {
+                            Microbot.activeAccountIndex = Microbot.playtimeQueue.poll();
+                            Microbot.queueUsageCount++;
+                            Microbot.log("Selected account " + Microbot.activeAccountIndex +
+                                    " from fresh playtime queue (usage 1/" + Microbot.MAX_QUEUE_USAGE + ")");
+                            Microbot.log("Remaining queue: " + Microbot.playtimeQueue.toString());
                         } else {
-                            // For freshies: same logic
-                            if (time < minFreshieTime ||
-                                    (time == minFreshieTime && shouldPreferThisAccount(index, bestFreshieIndex, lastOnlineAccount))) {
-                                minFreshieTime = time;
-                                bestFreshieIndex = index;
-                            }
+                            // Fallback if queue building failed
+                            Microbot.activeAccountIndex = 0;
+                            Microbot.usePlaytimeQueue = false;
+                            Microbot.log("ERROR: Failed to build playtime queue, using default account 0");
                         }
-                    }
-
-                    // Select the best account
-                    if (bestNonFreshieIndex != -1) {
-                        Microbot.activeAccountIndex = bestNonFreshieIndex;
-                        Microbot.log("Starting with non-freshie account " + Microbot.activeAccountIndex +
-                                " (playtime: " + minNonFreshieTime + ", last online was: " + lastOnlineAccount + ")");
-                    } else if (bestFreshieIndex != -1) {
-                        Microbot.activeAccountIndex = bestFreshieIndex;
-                        Microbot.log("Starting with freshie account " + Microbot.activeAccountIndex +
-                                " (playtime: " + minFreshieTime + ", last online was: " + lastOnlineAccount + ")");
                     } else {
-                        // No accounts in session data, start with account after last online, or 0 if none
-                        Microbot.activeAccountIndex = (lastOnlineAccount != -1) ? lastOnlineAccount + 1 : 0;
-                        Microbot.log("No accounts in session data. Starting with account " + Microbot.activeAccountIndex);
+                        // No session data available - disable queue system
+                        Microbot.usePlaytimeQueue = false;
+                        Microbot.activeAccountIndex = 0;
+                        Microbot.log("No session data available, using default account 0 and disabling playtime queue");
                     }
 
                     firstRun = false;

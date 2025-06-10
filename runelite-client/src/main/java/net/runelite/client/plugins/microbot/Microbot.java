@@ -88,6 +88,10 @@ public class Microbot {
     private static final String VERSION_FILE_PATH = "debug_temp_version.txt";
     public static boolean mossKillerOn = false;
     public static boolean monkKillerOn = false;
+    public static Queue<Integer> playtimeQueue = new LinkedList<>();
+    public static boolean usePlaytimeQueue = false;
+    public static int queueUsageCount = 0;
+    public static final int MAX_QUEUE_USAGE = 12;
     private static final ScheduledExecutorService xpSchedulor = Executors.newSingleThreadScheduledExecutor();
     public static MenuEntry targetMenu;
     public static boolean isGainingExp = false;
@@ -190,6 +194,65 @@ public class Microbot {
         public int freshieRoundCount = 0;
         public boolean isFreshie = false;
         public String lastActivity = ""; // "monks" or "mossies"
+    }
+
+    // Method to build the playtime-ordered queue (called fresh on every restart)
+    public static void buildPlaytimeQueue() {
+        playtimeQueue.clear();
+
+        // Separate non-freshies and freshies
+        List<Map.Entry<Integer, Microbot.AccountSessionData>> nonFreshies = new ArrayList<>();
+        List<Map.Entry<Integer, Microbot.AccountSessionData>> freshies = new ArrayList<>();
+
+        for (Map.Entry<Integer, Microbot.AccountSessionData> entry : Microbot.accountSessionMap.entrySet()) {
+            if (entry.getValue().isFreshie) {
+                freshies.add(entry);
+            } else {
+                nonFreshies.add(entry);
+            }
+        }
+
+        // Sort both lists by playtime (ascending - lowest first)
+        nonFreshies.sort(Comparator.comparingLong(e -> e.getValue().totalLoginTime));
+        freshies.sort(Comparator.comparingLong(e -> e.getValue().totalLoginTime));
+
+        // Add non-freshies first (priority), then freshies
+        for (Map.Entry<Integer, Microbot.AccountSessionData> entry : nonFreshies) {
+            playtimeQueue.offer(entry.getKey());
+            Microbot.log("Added non-freshie account " + entry.getKey() +
+                    " to queue (playtime: " + entry.getValue().totalLoginTime + ")");
+        }
+
+        for (Map.Entry<Integer, Microbot.AccountSessionData> entry : freshies) {
+            playtimeQueue.offer(entry.getKey());
+            Microbot.log("Added freshie account " + entry.getKey() +
+                    " to queue (playtime: " + entry.getValue().totalLoginTime + ")");
+        }
+
+        Microbot.log("Fresh queue built with " + playtimeQueue.size() + " accounts: " + playtimeQueue.toString());
+    }
+
+    // Method to handle account switching (call this instead of normal increment logic)
+    public static void switchToNextAccount() {
+        if (usePlaytimeQueue && queueUsageCount < MAX_QUEUE_USAGE && !playtimeQueue.isEmpty()) {
+            // Use the playtime queue system
+            Microbot.activeAccountIndex = playtimeQueue.poll();
+            queueUsageCount++;
+            Microbot.log("Switched to account " + Microbot.activeAccountIndex +
+                    " from playtime queue (usage " + queueUsageCount + "/" + MAX_QUEUE_USAGE + ")");
+            Microbot.log("Remaining queue: " + playtimeQueue.toString());
+
+            // Check if we've exhausted our queue usage
+            if (queueUsageCount >= MAX_QUEUE_USAGE) {
+                usePlaytimeQueue = false;
+                Microbot.log("Playtime queue exhausted after " + MAX_QUEUE_USAGE + " uses. Switching to normal sequential logic.");
+            }
+        } else {
+            // Use normal sequential increment logic
+            Microbot.activeAccountIndex++;
+            // Add your normal bounds checking here (wrap around, max accounts, etc.)
+            Microbot.log("Using normal sequential logic, switched to account " + Microbot.activeAccountIndex);
+        }
     }
 
     public static long breakHandlerLastSeen = System.currentTimeMillis();
