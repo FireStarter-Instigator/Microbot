@@ -82,7 +82,6 @@ public class AutoLoginPlugin extends Plugin {
         Microbot.setMouse(new VirtualMouse());
         Microbot.setProfileManager(profileManager);
         Microbot.setWorldService(worldService);
-        accountSelectorScript.run(autoLoginConfig);
         if (overlayManager != null) {
             overlayManager.add(accountTrackerOverlay);
         }
@@ -97,7 +96,7 @@ public class AutoLoginPlugin extends Plugin {
         } else {
             Microbot.log("Session file not found yet. A new one will be created automatically.");
         }
-
+        accountSelectorScript.run(autoLoginConfig);
         // 🟢 Always schedule saving
         scheduledExecutorService.scheduleWithFixedDelay(() -> {
             updateAbsoluteRuntime();
