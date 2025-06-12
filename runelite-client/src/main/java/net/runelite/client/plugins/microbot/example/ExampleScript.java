@@ -1,10 +1,14 @@
 package net.runelite.client.plugins.microbot.example;
 
+import net.runelite.api.Actor;
+import net.runelite.api.NPC;
 import net.runelite.api.Skill;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2ItemModel;
+import net.runelite.client.plugins.microbot.util.npc.Rs2NpcModel;
+import net.runelite.client.plugins.microbot.util.player.Rs2Player;
 
 import java.util.concurrent.TimeUnit;
 
@@ -24,15 +28,68 @@ public class ExampleScript extends Script {
                 if (!Microbot.isLoggedIn()) return;
                 if (!super.run()) return;
 
-               useApplePieOrHalf();
-               sleep(5000);
+                checkNpcHealth();
+                checkNpcHasHealthBar();
+                sleep(5000);
             } catch (Exception ex) {
                 System.out.println("Error en loop: " + ex.getMessage());
             }
 
+            Microbot.log("end of cycle");
         }, 0, 1000, TimeUnit.MILLISECONDS);
 
         return true;
+    }
+
+    public boolean checkNpcHasHealthBar() {
+        final boolean[] hasHealthBar = {false};
+
+        Microbot.getClientThread().invoke(() -> {
+            Actor interacting = Rs2Player.getLocalPlayer().getInteracting();
+
+            if (interacting instanceof NPC) {
+                NPC npc = (NPC) interacting;
+                Rs2NpcModel wrappedNpc = new Rs2NpcModel(npc);
+                int healthRatio = wrappedNpc.getHealthRatio();
+                hasHealthBar[0] = healthRatio > 0;
+            }
+
+            if (hasHealthBar[0]) {
+                System.out.println("[NPC] Health bar is visible.");
+            } else {
+                System.out.println("[NPC] No health bar.");
+            }
+        });
+
+        return hasHealthBar[0];
+    }
+
+
+    public void checkNpcHealth() {
+        Microbot.getClientThread().invoke(() -> {
+            Actor interacting = Rs2Player.getLocalPlayer().getInteracting();
+
+            if (interacting == null) {
+                System.out.println("[LOG] No actor is interacting with the player.");
+                return;
+            }
+
+            System.out.println("[LOG] Interacting actor class: " + interacting.getClass().getSimpleName());
+
+            if (interacting instanceof NPC) {
+                NPC npc = (NPC) interacting;
+                Rs2NpcModel wrappedNpc = new Rs2NpcModel(npc);
+
+                System.out.println("[LOG] NPC ID: " + wrappedNpc.getId());
+                System.out.println("[LOG] Calling getHealthRatio()...");
+
+                int healthRatio = wrappedNpc.getHealthRatio();
+
+                System.out.println("[LOG] NPC Health Ratio: " + healthRatio);
+            } else {
+                System.out.println("[WARNING] Interacting actor is not an NPC!");
+            }
+        });
     }
 
     private void useApplePieOrHalf() {
