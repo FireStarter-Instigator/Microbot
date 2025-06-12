@@ -41,6 +41,16 @@ public class Rs2Npc {
                 .orElse(null);
     }
 
+    public static boolean hasVisibleHealthBar(Rs2NpcModel npc) {
+        final boolean[] result = {false};
+        Microbot.getClientThread().invoke(() -> {
+            if (npc != null && npc.getHealthRatio() > 0) {
+                result[0] = true;
+            }
+        });
+        return result[0];
+    }
+
     /**
      * Validates if the given NPC is interactable and moves the player toward it.
      *

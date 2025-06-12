@@ -181,19 +181,26 @@ public class MonkKillerScript extends Script {
                     }
                 } else if (!isInMonkArea()){
                     walkToMonkArea();
-                } else if (underAttack() && !Rs2Player.waitForXpDrop(DEFENCE, 30000)){
+                } else if (underAttack() && !Rs2Player.waitForXpDrop(DEFENCE, 30000)) {
                     Rs2NpcModel attackingMonk = findAttackingMonk();
                     if (attackingMonk != null) {
                         Microbot.log("attacking monk is not null");
-                        boolean noHealthBar = attackingMonk.getHealthRatio() == -1;
-                        Microbot.log("noHealthBar " + noHealthBar);
+
+                        boolean noHealthBar = !Rs2Npc.hasVisibleHealthBar(attackingMonk);
+                        Microbot.log("noHealthBar: " + noHealthBar);
+
                         if (noHealthBar) {
                             Rs2Npc.interact(attackingMonk, "attack");
                             Microbot.naturalMouse.moveOffScreen();
                         }
-                        if (!Rs2Player.waitForXpDrop(DEFENCE, 30000) && noHealthBar) {Rs2Keyboard.enter();
-                        Microbot.log("pressed enter as fall-back to stimulate auto-retaliate");};
-                    } else {Microbot.log("attacking Monk is null");}
+
+                        if (!Rs2Player.waitForXpDrop(DEFENCE, 30000) && noHealthBar) {
+                            Rs2Keyboard.enter();
+                            Microbot.log("pressed enter as fallback to stimulate auto-retaliate");
+                        }
+                    } else {
+                        Microbot.log("attacking Monk is null");
+                    }
                 }
                 Rs2Player.eatAt(50);
                 if (plugin.superJammed) {
