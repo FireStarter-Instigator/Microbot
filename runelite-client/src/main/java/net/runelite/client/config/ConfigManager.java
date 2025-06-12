@@ -29,40 +29,6 @@ import com.google.common.base.MoreObjects;
 import com.google.common.base.Strings;
 import com.google.common.collect.ComparisonChain;
 import com.google.gson.Gson;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Point;
-import java.awt.Rectangle;
-import java.io.File;
-import java.io.IOException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Proxy;
-import java.lang.reflect.Type;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.WeakHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import javax.inject.Inject;
-import javax.inject.Named;
-import javax.inject.Singleton;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
@@ -86,6 +52,24 @@ import net.runelite.http.api.config.ConfigPatch;
 import net.runelite.http.api.config.ConfigPatchResult;
 import net.runelite.http.api.config.Configuration;
 import net.runelite.http.api.config.Profile;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import javax.inject.Inject;
+import javax.inject.Named;
+import javax.inject.Singleton;
+import java.awt.*;
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.*;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Singleton
 @Slf4j
@@ -1318,13 +1302,29 @@ public class ConfigManager
 				return gson.fromJson(str, parameterizedType);
 			}
 		}
+		if (type instanceof Class)
 		{
-			return gson.fromJson(str, type);
+			Class<?> clazz = (Class<?>) type;
+			ConfigSerializer configSerializer = clazz.getAnnotation(ConfigSerializer.class);
+			if (configSerializer != null)
+			{
+				Class<? extends Serializer<?>> serializerClass = configSerializer.value();
+				Serializer<?> serializer = serializers.get(type);
+				if (serializer == null)
+				{
+					// Guice holds references to all jitted types.
+					// To allow class unloading, use a temporary child injector
+					// and use it to get the instance, and cache it a weak map.
+					serializer = Microbot.getInjector()
+							.createChildInjector()
+							.getInstance(serializerClass);
+					serializers.put(type, serializer);
+				}
+				return serializer.deserialize(str);
+			}
 		}
-        // Guice holds references to all jitted types.
-        // To allow class unloading, use a temporary child injector
-        // and use it to get the instance, and cache it a weak map.
-    }
+		return str;
+	}
 
 	@Nullable
 	String objectToString(Object object)

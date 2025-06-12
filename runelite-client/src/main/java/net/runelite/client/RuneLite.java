@@ -159,7 +159,6 @@ public class RuneLite
 	@Nullable
 	private TelemetryClient telemetryClient;
 
-
     public static void main(String[] args) throws Exception {
         validateJavaVersion();
         Locale.setDefault(Locale.ENGLISH);

@@ -3,7 +3,6 @@ package net.runelite.client.plugins.microbot.MossKiller;
 import com.google.inject.Provides;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import net.runelite.api.Deque;
 import net.runelite.api.*;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
@@ -444,10 +443,6 @@ public class MossKillerPlugin extends Plugin {
             }
         }
 
-        if (config.wildySafer() && !windStrikeflag) {
-            checkProjectiles();
-        }
-
         if (!config.wildy() && !config.wildySafer()) {
             NPC bryophyta = findBryophyta();
 
@@ -465,43 +460,6 @@ public class MossKillerPlugin extends Plugin {
                 && Rs2Player.getPlayersInCombatLevelRange() != null) {
             wildySaferScript.checkCombatAndRunToBank();
         }*/
-    }
-
-    public void checkProjectiles()
-    {
-        if (projectileCount > 10)
-        {
-            // Stop processing after 10 detections
-            return;
-        }
-
-        Player localPlayer = Rs2Player.getLocalPlayer();
-        if (localPlayer == null)
-            return;
-
-        WorldView worldView = Microbot.getClient().getWorldView(-1);
-        if (worldView == null)
-            return;
-
-        LocalPoint playerPos = localPlayer.getLocalLocation();
-
-        Deque<Projectile> projectiles = worldView.getProjectiles();
-        for (Projectile projectile : projectiles)
-        {
-            if (projectile == null)
-                continue;
-
-            if (projectile.getId() == 91)
-            {
-                LocalPoint start = new LocalPoint(projectile.getX1(), projectile.getY1());
-                if (start.equals(playerPos))
-                {
-                    windStrikeflag = true;
-                    projectileCount++;
-                    break;
-                }
-            }
-        }
     }
 
 
