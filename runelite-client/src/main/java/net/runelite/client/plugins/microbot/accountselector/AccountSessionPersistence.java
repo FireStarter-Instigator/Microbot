@@ -65,6 +65,7 @@ public class AccountSessionPersistence {
         }
     }
 
+
     public static void loadSessionMap() {
         if (fileName == null) {
             Microbot.log("No session file name set, skipping load.");
@@ -106,6 +107,22 @@ public class AccountSessionPersistence {
             Microbot.log("Failed to load session data: " + e.getMessage());
             e.printStackTrace();
         }
+    }
+
+    public static boolean safeManualSave() {
+        if (fileName == null) {
+            Microbot.log("No file name set. Cannot save session data.");
+            return false;
+        }
+
+        File file = new File(fileName);
+        if (file.exists()) {
+            Microbot.log("WARNING: File already exists: " + fileName + ". Manual save skipped to prevent overwriting existing data.");
+            return false;
+        }
+
+        saveSessionMap(); // This will do the actual writing
+        return true;
     }
 
 }
