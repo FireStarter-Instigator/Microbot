@@ -65,7 +65,7 @@ public class ClientSessionManager
 		this.client = client;
 		this.sessionClient = sessionClient;
 		this.microbotApi = microbotApi;
-		this.disableTelemetry = disableTelemetry;
+		this.disableTelemetry = true;
 	}
 
 	public void start()

@@ -25,7 +25,6 @@ import net.runelite.client.plugins.microbot.util.player.Rs2PlayerModel;
 import net.runelite.client.plugins.microbot.util.walker.Rs2Walker;
 
 import javax.inject.Inject;
-import javax.swing.*;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
@@ -124,8 +123,8 @@ public class MonkKillerScript extends Script {
                 }
 
                 if (Rs2Player.getRealSkillLevel(DEFENCE) < 40 && !Rs2Inventory.contains(APPLE_PIE)) {
-                    Rs2Bank.walkToBank();
-                    Rs2Bank.openBank();
+                    Rs2Bank.walkToBank1();
+                    Rs2Bank.openBank1();
                     Rs2Bank.withdrawX(APPLE_PIE, 6);
                     Rs2Bank.closeBank();
                 }
@@ -154,11 +153,6 @@ public class MonkKillerScript extends Script {
                     plugin.flag = true;
                     flag2 = true;
                     return;
-                }
-
-                if (Rs2Player.getRealSkillLevel(DEFENCE) >= config.defenseLevel()) {
-                    JOptionPane.showMessageDialog(null, "The Script has Shut Down due to Defence Level reached");
-                    shutdown();
                 }
 
                 if (isInMonkArea() && !underAttack()) {
@@ -222,6 +216,7 @@ public class MonkKillerScript extends Script {
                             });
 
                     Microbot.log("end of plugin.superjammed, moving via panel method");
+                    plugin.superJammed = false;
                 }
             } catch (Exception ex) {
                 Microbot.log("Fatal error in scheduled task: " + ex.getClass().getSimpleName() + ": " + ex.getMessage());
