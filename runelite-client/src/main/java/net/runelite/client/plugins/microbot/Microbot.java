@@ -196,41 +196,54 @@ public class Microbot {
         public String lastActivity = ""; // "monks" or "mossies"
     }
 
-    // Method to build the playtime-ordered queue (called fresh on every restart)
     public static void buildPlaytimeQueue() {
         playtimeQueue.clear();
 
-        // Separate non-freshies and freshies
-        List<Map.Entry<Integer, Microbot.AccountSessionData>> nonFreshies = new ArrayList<>();
-        List<Map.Entry<Integer, Microbot.AccountSessionData>> freshies = new ArrayList<>();
+        int totalAccounts = 9;
 
-        for (Map.Entry<Integer, Microbot.AccountSessionData> entry : Microbot.accountSessionMap.entrySet()) {
-            if (entry.getValue().isFreshie) {
-                freshies.add(entry);
+        // Priority groups
+        List<Integer> noDataAccounts = new ArrayList<>();
+        List<Map.Entry<Integer, AccountSessionData>> nonFreshies = new ArrayList<>();
+        List<Map.Entry<Integer, AccountSessionData>> freshies = new ArrayList<>();
+
+        for (int i = 0; i < totalAccounts; i++) {
+            AccountSessionData data = Microbot.accountSessionMap.get(i);
+
+            if (data == null) {
+                // No session data — highest priority
+                noDataAccounts.add(i);
+            } else if (data.isFreshie) {
+                freshies.add(Map.entry(i, data));
             } else {
-                nonFreshies.add(entry);
+                nonFreshies.add(Map.entry(i, data));
             }
         }
 
-        // Sort both lists by playtime (ascending - lowest first)
+        // Sort non-freshies and freshies by playtime (ascending)
         nonFreshies.sort(Comparator.comparingLong(e -> e.getValue().totalLoginTime));
         freshies.sort(Comparator.comparingLong(e -> e.getValue().totalLoginTime));
 
-        // Add non-freshies first (priority), then freshies
-        for (Map.Entry<Integer, Microbot.AccountSessionData> entry : nonFreshies) {
+        // Add to queue in strict priority order
+        for (int accountId : noDataAccounts) {
+            playtimeQueue.offer(accountId);
+            Microbot.log("Added no-data account " + accountId + " to queue (assumed playtime: 0)");
+        }
+
+        for (Map.Entry<Integer, AccountSessionData> entry : nonFreshies) {
             playtimeQueue.offer(entry.getKey());
-            Microbot.log("Added non-freshie account " + entry.getKey() +
+            Microbot.log("Added experienced account " + entry.getKey() +
                     " to queue (playtime: " + entry.getValue().totalLoginTime + ")");
         }
 
-        for (Map.Entry<Integer, Microbot.AccountSessionData> entry : freshies) {
+        for (Map.Entry<Integer, AccountSessionData> entry : freshies) {
             playtimeQueue.offer(entry.getKey());
             Microbot.log("Added freshie account " + entry.getKey() +
                     " to queue (playtime: " + entry.getValue().totalLoginTime + ")");
         }
 
-        Microbot.log("Fresh queue built with " + playtimeQueue.size() + " accounts: " + playtimeQueue.toString());
+        Microbot.log("Final playtime queue: " + playtimeQueue.toString());
     }
+
 
     // Method to handle account switching (call this instead of normal increment logic)
     public static void switchToNextAccount() {

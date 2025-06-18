@@ -87,7 +87,7 @@ public class AccountTrackerOverlay extends OverlayPanel {
         String header = "ACC SESSION TRACKER: " + formattedCurrentSession + milestoneRawLabel + " | TOTAL: " + formattedAbsolute;
         lines.add(header);
 
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 9; i++) {
             Microbot.AccountSessionData data = Microbot.accountSessionMap.getOrDefault(i, new Microbot.AccountSessionData());
 
             String status = data.isOnline ? "O0NLINE" : "OFFLINE";
