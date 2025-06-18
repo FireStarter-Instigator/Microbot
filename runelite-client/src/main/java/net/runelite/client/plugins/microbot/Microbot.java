@@ -249,7 +249,7 @@ public class Microbot {
             }
         } else {
             // Use normal sequential increment logic
-            Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 12;
+            Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 8;
             // Add your normal bounds checking here (wrap around, max accounts, etc.)
             Microbot.log("Using normal sequential logic, switched to account " + Microbot.activeAccountIndex);
         }
