@@ -162,7 +162,8 @@ public class AutoWoodcuttingScript extends Script {
                     case WOODCUTTING:
 
                         if (Rs2Inventory.hasItemAmount(LOGS, 14) || Rs2Inventory.hasItemAmount(OAK_LOGS, 14)
-                        || (Rs2Inventory.hasItem(LOGS) && Rs2Player.getRealSkillLevel(WOODCUTTING) > 14)) {
+                        || (Rs2Inventory.hasItem(LOGS) && Rs2Player.getRealSkillLevel(WOODCUTTING) > 14)
+                                || (Rs2Inventory.hasItem(LOGS) && Rs2Inventory.isFull() || Rs2Inventory.hasItem(OAK_LOGS) & Rs2Inventory.isFull())) {
                             state = State.RESETTING;
                             return;
                         }

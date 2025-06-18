@@ -123,8 +123,6 @@ public class AutoLoginScript extends Script {
                     new Login(username, password, world);
                     System.out.println("Triggered login for account " + Microbot.activeAccountIndex);
 
-                    // Replace the activity switching logic with this:
-
                     boolean runMossKiller;
 
                     // Check if this account already has an activity set for this rotation

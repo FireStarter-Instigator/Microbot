@@ -162,7 +162,8 @@ public class BreakHandlerScript extends Script {
             sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 10000);
         }
             // Cycle to the next account (0->1->2->3->4->5->6->7->8->9->10->11->12->0)
-        Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 12;
+        Microbot.switchToNextAccount();
+        //Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 12;
 
         Microbot.log("Switching to account " + (Microbot.activeAccountIndex + 1));
 
