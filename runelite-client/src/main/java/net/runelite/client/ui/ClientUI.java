@@ -166,7 +166,7 @@ public class ClientUI
 		this.clientThreadProvider = clientThreadProvider;
 		this.eventBus = eventBus;
 		this.safeMode = safeMode;
-		this.title = "InFiNiTy"
+		this.title = "InFiNiTy1"
 				+ (safeMode ? " (safe mode)" : "")
 				+ (proxyMessage.contains(":") ? " " + proxyMessage.split(":")[0] + ":" + proxyMessage.split(":")[1] : "");
 
