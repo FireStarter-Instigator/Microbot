@@ -159,7 +159,7 @@ public class BreakHandlerScript extends Script {
                 data.currentDefXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE);
             }
 
-            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 10000);
+            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60000);
         }
             // Cycle to the next account (0->1->2->3->4->5->6->7->8->9->10->11->12->0)
         Microbot.switchToNextAccount();
@@ -169,7 +169,7 @@ public class BreakHandlerScript extends Script {
 
         if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
         {Rs2Player.logout();
-            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 2000);
+            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60000);
             if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
             {Rs2Player.logout();}}
 

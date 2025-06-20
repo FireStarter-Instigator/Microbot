@@ -91,7 +91,7 @@ public class Microbot {
     public static Queue<Integer> playtimeQueue = new LinkedList<>();
     public static boolean usePlaytimeQueue = false;
     public static int queueUsageCount = 0;
-    public static final int MAX_QUEUE_USAGE = 12;
+    public static final int MAX_QUEUE_USAGE = 9;
     private static final ScheduledExecutorService xpSchedulor = Executors.newSingleThreadScheduledExecutor();
     public static MenuEntry targetMenu;
     public static boolean isGainingExp = false;
@@ -262,7 +262,7 @@ public class Microbot {
             }
         } else {
             // Use normal sequential increment logic
-            Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 8;
+            Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 9;
             // Add your normal bounds checking here (wrap around, max accounts, etc.)
             Microbot.log("Using normal sequential logic, switched to account " + Microbot.activeAccountIndex);
         }
