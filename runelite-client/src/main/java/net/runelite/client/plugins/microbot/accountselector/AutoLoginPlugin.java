@@ -3,10 +3,12 @@ package net.runelite.client.plugins.microbot.accountselector;
 import com.google.inject.Provides;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
+import net.runelite.api.events.GameTick;
 import net.runelite.client.Notifier;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.ProfileManager;
+import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.game.WorldService;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -20,6 +22,8 @@ import java.io.File;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+
+import static net.runelite.api.Skill.DEFENCE;
 
 @PluginDescriptor(
         name = PluginDescriptor.Mocrosoft + "AutoLogin",
@@ -144,6 +148,19 @@ public class AutoLoginPlugin extends Plugin {
             return "session_default.json";
         }
     }
+
+    @Subscribe
+    public void onGameTick(GameTick event) {
+        if (!Microbot.isLoggedIn() || Microbot.getClient().getLocalPlayer() == null) return;
+
+        Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
+        if (data != null && data.startDefXp == -1) {
+            int defXp = Microbot.getClient().getSkillExperience(DEFENCE);
+            data.startDefXp = defXp;
+            Microbot.log("startDefXp set via tick: " + defXp);
+        }
+    }
+
 
     protected void shutDown() {
         updateAbsoluteRuntime();

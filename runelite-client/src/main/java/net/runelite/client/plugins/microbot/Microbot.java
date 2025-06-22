@@ -178,6 +178,7 @@ public class Microbot {
     @Setter
     public static Rs2ItemManager rs2ItemManager;
 
+    public static int sealedDefXp = 0;
 
     public static boolean loggedIn = false;
 

@@ -120,6 +120,8 @@ public class WildySaferScript extends Script {
                     return;
                 }
                 if (!Microbot.isPluginEnabled(BreakHandlerPlugin.class)) {Microbot.log("No breakhandler moss"); return;}
+                if (Microbot.sealedDefXp == 0 && BreakHandlerScript.breakIn < 5 * 60 && Microbot.isLoggedIn() && Microbot.getClient().getLocalPlayer() != null) {
+                    Microbot.sealedDefXp = Microbot.getClient().getRealSkillLevel(DEFENCE);}
                 Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
                 if (data != null && data.isFreshie && data.freshieRoundCount <= 10 && !freshieRound) {
                     BreakHandlerScript.breakIn = 20 * 60;

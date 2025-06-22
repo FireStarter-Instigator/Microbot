@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 
 import static net.runelite.api.ItemID.BRONZE_AXE;
 import static net.runelite.api.ItemID.MITHRIL_AXE;
+import static net.runelite.api.Skill.DEFENCE;
 import static net.runelite.api.Skill.WOODCUTTING;
 import static net.runelite.api.gameval.ItemID.*;
 import static net.runelite.client.plugins.microbot.monkscript.enums.WoodcuttingTree.OAK;
@@ -77,6 +78,8 @@ public class AutoWoodcuttingScript extends Script {
                 if (Microbot.isPluginEnabled(MossKillerPlugin.class)) return;
                 if (BreakHandlerScript.breakIn > 12 * 60) {if (plugin.superJammed){Microbot.log("setting plugin.flag to false"); plugin.flag = false;} return;}
                 Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
+                if (Microbot.sealedDefXp == 0 && BreakHandlerScript.breakIn < 5 * 60 && Microbot.isLoggedIn() && Microbot.getClient().getLocalPlayer() != null) {
+                Microbot.sealedDefXp = Microbot.getClient().getRealSkillLevel(DEFENCE);}
                 if (data != null && data.isFreshie && data.freshieRoundCount <= 10 && !freshieRound) {
                     BreakHandlerScript.breakIn = 10 * 60;
                     Microbot.log("Freshie detected and it's round is: " + data.freshieRoundCount + " reducing breaktime slightly");

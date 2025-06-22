@@ -210,11 +210,11 @@ public class AutoLoginScript extends Script {
                         }
 
                     if (Microbot.isLoggedIn() && Microbot.getClient().getLocalPlayer() != null) {
-                        if (data.startDefXp == -1) {
+                        /*if (data.startDefXp == -1) {
                             int defXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE);
                             data.startDefXp = defXp;
                             Microbot.log("Setting startDefXp = " + defXp + " for acc " + Microbot.activeAccountIndex);
-                        }
+                        }*/
 
                         // Only set freshie = true if we're *sure*
                         if (!data.isFreshie) {

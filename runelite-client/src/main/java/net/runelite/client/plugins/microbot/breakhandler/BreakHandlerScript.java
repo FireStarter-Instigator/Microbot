@@ -3,7 +3,6 @@ package net.runelite.client.plugins.microbot.breakhandler;
 import lombok.Getter;
 import lombok.Setter;
 import net.runelite.api.GameState;
-import net.runelite.api.Skill;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.accountselector.AutoLoginScript;
@@ -156,7 +155,8 @@ public class BreakHandlerScript extends Script {
 
                 data.loginTime = -1;  // So next login is treated as a fresh session segment
                 data.isOnline = false;
-                data.currentDefXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE);
+                data.currentDefXp = Microbot.sealedDefXp;
+                Microbot.sealedDefXp = 0;
             }
 
             sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60000);
