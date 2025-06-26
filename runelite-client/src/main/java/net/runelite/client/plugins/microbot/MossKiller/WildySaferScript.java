@@ -159,6 +159,15 @@ public class WildySaferScript extends Script {
                     return;
                 }
 
+                if (mossKillerPlugin.shouldHopWorld()) {
+                    Microbot.log("Player is dead! Hopping worlds...");
+                    sleepUntil(() -> !Rs2Player.isInCombat());
+                    sleep(4900);
+                    Rs2Player.logout();
+                    sleep(2900);
+                    mossKillerPlugin.resetWorldHopFlag(); // Reset after hopping
+                }
+
                 //if you're at moss giants and your inventory is not prepared, prepare inventory
                 if (isInMossGiantArea() && !isInventoryPreparedMage()) {
                     if (config.attackStyle() == MAGIC) {doBankingLogic();}
