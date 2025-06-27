@@ -139,13 +139,8 @@ public class BreakHandlerScript extends Script {
 
         if (config.logoutAfterBreak()) {
             Rs2Player.logout();
-            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 2000);
-            if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
-            {Rs2Player.logout();
-                sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 2000);
-                if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
-                {Rs2Player.logout();}
-            }
+            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 10000);
+            Rs2Player.logout();
             Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
             if (data != null && data.isOnline && data.loginTime != -1) {
                 long sessionDelta = System.currentTimeMillis() - data.loginTime;
@@ -158,22 +153,17 @@ public class BreakHandlerScript extends Script {
                 data.currentDefXp = Microbot.sealedDefXp;
                 Microbot.sealedDefXp = 0;
             }
-
-            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60000);
+            Rs2Player.logout();
+            Microbot.log("Logout has been called 3 times now, basically idling 5 mins until we are forced log to login screen if not logged out already");
+            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60500 * 5);
         }
-            // Cycle to the next account (0->1->2->3->4->5->6->7->8->9->10->11->12->0)
+        // Cycle to the next account (0->1->2->3->4->5->6->7->8->9->10->11->12->0)
         Microbot.switchToNextAccount();
         //Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 12;
 
         Microbot.log("Switching to account " + (Microbot.activeAccountIndex + 1));
 
-        if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
-        {Rs2Player.logout();
-            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60000);
-            if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN)
-            {Rs2Player.logout();}}
-
-            AutoLoginScript.stopBreakHandlerPlugin();
+        AutoLoginScript.stopBreakHandlerPlugin();
     }
 
     @Override

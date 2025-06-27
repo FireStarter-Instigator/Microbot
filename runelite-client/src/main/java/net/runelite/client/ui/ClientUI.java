@@ -40,7 +40,6 @@ import net.runelite.api.Player;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.RuneLiteProperties;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.ExpandResizeType;
@@ -68,7 +67,6 @@ import javax.swing.Timer;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.MatteBorder;
-import javax.swing.event.HyperlinkEvent;
 import java.awt.*;
 import java.awt.desktop.QuitStrategy;
 import java.awt.event.*;
@@ -661,31 +659,7 @@ public class ClientUI
 					+ "game update, it will work with reduced functionality until then.",
 				"RuneLite is outdated", INFORMATION_MESSAGE));
 		}
-
-		final int maxMemory = (int) (Runtime.getRuntime().maxMemory() / 1024L / 1024L);
-		if (maxMemory < minMemoryLimit)
-		{
-			SwingUtilities.invokeLater(() ->
-			{
-				JEditorPane ep = new JEditorPane("text/html",
-					"Your Java memory limit is " + maxMemory + "mb, which is lower than the recommended " + recommendedMemoryLimit + "mb.<br>" +
-						"This can cause instability, and it is recommended you remove or increase this limit.<br>" +
-						"Join <a href=\"" + RuneLiteProperties.getDiscordInvite() + "\">Discord</a> for assistance."
-				);
-				ep.addHyperlinkListener(e ->
-				{
-					if (e.getEventType().equals(HyperlinkEvent.EventType.ACTIVATED))
-					{
-						LinkBrowser.browse(e.getURL().toString());
-					}
-				});
-				ep.setEditable(false);
-				ep.setOpaque(false);
-				JOptionPane.showMessageDialog(frame,
-					ep, "Max memory limit low", JOptionPane.WARNING_MESSAGE);
-			});
-		}
-	}
+    }
 
 	private boolean dispatchWindowKeyEvent(KeyEvent ev)
 	{
