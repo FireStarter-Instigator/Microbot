@@ -15,6 +15,7 @@ import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity;
 import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.camera.Rs2Camera;
+import net.runelite.client.plugins.microbot.util.combat.Rs2Combat;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
 import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
@@ -35,6 +36,7 @@ import java.util.stream.Stream;
 import static net.runelite.api.ItemID.*;
 import static net.runelite.api.Skill.*;
 import static net.runelite.api.gameval.ItemID.APPLE_PIE;
+import static net.runelite.api.widgets.WidgetInfo.COMBAT_STYLE_FOUR;
 import static net.runelite.client.plugins.microbot.util.bank.Rs2Bank.isOpen;
 import static net.runelite.client.plugins.microbot.util.bank.Rs2Bank.openBank1;
 
@@ -58,7 +60,8 @@ public class MonkKillerScript extends Script {
 
     private final WorldArea monkArea = new WorldArea(3040, 3475, 23, 36, 0);
     public final WorldPoint monkPoint = new WorldPoint(3051, 3490, 0);
-    private boolean flag2 = false;
+    private boolean flag2 = false; //allows to set antiban
+    private boolean flag3 = false; //allows to check once if we're attack style defensive
     private int flagLogCounter = 0;
     private boolean freshieRound = false;
 
@@ -152,6 +155,7 @@ public class MonkKillerScript extends Script {
                     Microbot.log("Break in less than 12 minutes. Running WC/FM script.");
                     plugin.flag = true;
                     flag2 = true;
+                    flag3 = true;
                     return;
                 }
 
@@ -168,6 +172,8 @@ public class MonkKillerScript extends Script {
                         }
                         if (attackMonk(monk)){Microbot.naturalMouse.moveOffScreen();}
                         autoWoodcuttingScript.waitForMovementToComplete1();
+                        if (flag3) {Rs2Combat.setAttackStyle(COMBAT_STYLE_FOUR);
+                        flag3 = false;}
                     } else {
                         Microbot.log("monk is null, sleeping a bit then if not under attack, logging out");
                         sleep(5000,15000);
