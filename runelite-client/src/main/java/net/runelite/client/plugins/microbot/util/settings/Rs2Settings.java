@@ -17,9 +17,9 @@ public class Rs2Settings {
 
     static final int DROP_SHIFT_SETTING = 11556;
     static final int ESC_CLOSE_INTERFACE_SETTING = 4681;
-    static final int SETTINGS_INTERFACE = 8781825;
-    static final int SETTINGS_SEARCHBAR = 8781834;
-    static final int ALL_SETTINGS_BUTTON = 7602208;
+    public static final int SETTINGS_INTERFACE = 8781825;
+    public static final int SETTINGS_SEARCHBAR = 8781834;
+    public static final int ALL_SETTINGS_BUTTON = 7602208;
 
     public static boolean openSettings() {
         boolean isSettingsInterfaceVisible = Rs2Widget.isWidgetVisible(ComponentID.SETTINGS_INIT);

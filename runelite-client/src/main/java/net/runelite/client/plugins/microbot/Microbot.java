@@ -165,7 +165,11 @@ public class Microbot {
 
     public static boolean cantReachTarget = false;
     public static boolean cantHopWorld = false;
-
+    public static boolean cook = false;
+    public static boolean finishedCooking = false;
+    public static boolean clanHall = false;
+    public static boolean goToShop = false;
+    public static boolean shutDownAutoLogin = false;
     public static int cantReachTargetRetries = 0;
     
     @Getter

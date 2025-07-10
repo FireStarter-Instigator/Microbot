@@ -1,10 +1,10 @@
 package net.runelite.client.plugins.microbot.breakhandler;
 
-import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.ui.overlay.OverlayPanel;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.components.LineComponent;
+import net.runelite.client.ui.overlay.components.TitleComponent;
 
 import javax.inject.Inject;
 import java.awt.*;
@@ -24,15 +24,20 @@ public class BreakHandlerOverlay extends OverlayPanel {
     public Dimension render(Graphics2D graphics) {
         try {
             panelComponent.setPreferredSize(new Dimension(200, 300));
+            panelComponent.getChildren().add(TitleComponent.builder()
+                    .text("BreakHandler V" + BreakHandlerScript.version)
+                    .color(Color.GREEN)
+                    .build());
+
+            panelComponent.getChildren().add(LineComponent.builder().build());
+
+            panelComponent.getChildren().add(LineComponent.builder()
+                    .left("Total breaks: " + BreakHandlerScript.totalBreaks)
+                    .build());
 
             long hours = BreakHandlerScript.duration.toHours();
             long minutes = BreakHandlerScript.duration.toMinutes() % 60;
             long seconds = BreakHandlerScript.duration.getSeconds() % 60;
-
-            panelComponent.getChildren().add(LineComponent.builder()
-                    .left(Microbot.status)
-                    .build());
-
 
             if (BreakHandlerScript.breakIn > 0) {
                 panelComponent.getChildren().add(LineComponent.builder()

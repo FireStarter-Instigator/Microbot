@@ -2,10 +2,8 @@ package net.runelite.client.plugins.microbot.breakhandler;
 
 import lombok.Getter;
 import lombok.Setter;
-import net.runelite.api.GameState;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
-import net.runelite.client.plugins.microbot.accountselector.AutoLoginScript;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
 import net.runelite.client.plugins.microbot.util.math.Rs2Random;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
@@ -50,9 +48,7 @@ public class BreakHandlerScript extends Script {
         breakIn = Rs2Random.between(config.timeUntilBreakStart() * 60, config.timeUntilBreakEnd() * 60);
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {
             try {
-
-                Microbot.breakHandlerLastSeen = System.currentTimeMillis();
-
+                
                 if (config.breakNow() && !Microbot.pauseAllScripts && !isLockState()) {
                     Microbot.log("Break triggered via config toggle: " + config.breakNow());
                     startBreak();
@@ -90,7 +86,7 @@ public class BreakHandlerScript extends Script {
 
                 if (breakDuration <= 0 && Microbot.pauseAllScripts) {
                     if (Rs2AntibanSettings.universalAntiban && Rs2AntibanSettings.actionCooldownActive)
-                        return;
+                        return;                    
                     Microbot.pauseAllScripts = false;
                     if (breakIn <= 0 && !isLockState())
                         breakIn = Rs2Random.between(config.timeUntilBreakStart() * 60, config.timeUntilBreakEnd() * 60);
@@ -124,7 +120,9 @@ public class BreakHandlerScript extends Script {
 
     private void startBreak() {
         // Log before processing the break
-        Microbot.log("Starting break. breakNow setting: " + config.breakNow());
+        if (Rs2Player.isInTutorialIsland()) {
+            System.out.println("Starting break. breakNow setting: " + config.breakNow());}
+        else {Microbot.log("Starting break. breakNow setting: " + config.breakNow());}
         
         Microbot.pauseAllScripts = true;
 
@@ -135,35 +133,11 @@ public class BreakHandlerScript extends Script {
             return;
         }
 
-        breakDuration = 0;
+        breakDuration = Rs2Random.between(config.breakDurationStart() * 60, config.breakDurationEnd() * 60);
 
         if (config.logoutAfterBreak()) {
             Rs2Player.logout();
-            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 10000);
-            Rs2Player.logout();
-            Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
-            if (data != null && data.isOnline && data.loginTime != -1) {
-                long sessionDelta = System.currentTimeMillis() - data.loginTime;
-                data.totalLoginTime += sessionDelta;
-
-                Microbot.log("Adding " + sessionDelta + "ms to total for account " + Microbot.activeAccountIndex);
-
-                data.loginTime = -1;  // So next login is treated as a fresh session segment
-                data.isOnline = false;
-                data.currentDefXp = Microbot.sealedDefXp;
-                Microbot.sealedDefXp = 0;
-            }
-            Rs2Player.logout();
-            Microbot.log("Logout has been called 3 times now, basically idling 5 mins until we are forced log to login screen if not logged out already");
-            sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60500 * 5);
         }
-        // Cycle to the next account (0->1->2->3->4->5->6->7->8->9->10->11->12->0)
-        Microbot.switchToNextAccount();
-        //Microbot.activeAccountIndex = (Microbot.activeAccountIndex + 1) % 12;
-
-        Microbot.log("Switching to account " + (Microbot.activeAccountIndex + 1));
-
-        AutoLoginScript.stopBreakHandlerPlugin();
     }
 
     @Override

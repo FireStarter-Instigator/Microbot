@@ -7,7 +7,6 @@ import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
-import net.runelite.client.plugins.microbot.accountselector.AutoLoginScript;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
 import net.runelite.client.plugins.microbot.shortestpath.ShortestPathPlugin;
@@ -141,7 +140,8 @@ public class WildySaferScript extends Script {
                 }
 
                 if (mossKillerPlugin.isSuperJammed()) {
-                    AutoLoginScript.stopMonkKillerPlugin();
+                    /// updates autologin script to accomodate stew script
+                    //AutoLoginScript.stopMonkKillerPlugin();
                     Microbot.monkKillerOn = true;
                 }
 

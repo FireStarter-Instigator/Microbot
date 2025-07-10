@@ -86,6 +86,18 @@ public class Rs2Player {
         return Microbot.getClient().getBoostedSkillLevel(Skill.RANGED) - threshold > Microbot.getClient().getRealSkillLevel(Skill.RANGED);
     }
 
+    /**
+     * Checks if the player has finished Tutorial Island.
+     *
+     * <p>This method checks the player's progress on Tutorial Island by retrieving the value of Varbit 281.
+     * If the value is greater than or equal to 1000, it indicates that the player has completed Tutorial Island.</p>
+     *
+     * @return {@code true} if the player has finished Tutorial Island, {@code false} otherwise.
+     */
+    public static boolean hasCompletedTutorialIsland() {
+        return Microbot.getVarbitPlayerValue(281) >= 1000;
+    }
+
     public static boolean hasDivineBastionActive() {
         return divineBastionTime > 0;
     }
