@@ -102,8 +102,10 @@ public class AccountTrackerOverlay extends OverlayPanel {
             if (data.isOnline && data.startDefXp != -1) {
                 gainedXp = Microbot.getClient().getSkillExperience(Skill.DEFENCE) - data.startDefXp;
             } else if (data.currentDefXp != -1 && data.startDefXp != -1) {
-                gainedXp = data.currentDefXp - data.startDefXp;
-            }
+                gainedXp = Math.max(0, data.currentDefXp - data.startDefXp);
+            } else if (Microbot.sealedDefXp > 0 && data.startDefXp != -1) {
+                gainedXp = Math.max(0, Microbot.sealedDefXp - data.startDefXp);
+            } 
 
             String line;
             StringBuilder sb = new StringBuilder();

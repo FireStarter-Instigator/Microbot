@@ -16,6 +16,7 @@ public class AutoLoginScript extends Script {
 
     private boolean manualLogin = false;
     private boolean firstRun = true;
+    private long lastLogoutCheck = 0;
     private final Set<Integer> blacklistedAccounts = new HashSet<>();
     private static final String ACCOUNTS_FILE = "accounts.json";
 
@@ -231,10 +232,14 @@ public class AutoLoginScript extends Script {
 
                         data.isOnline = true;
                         Microbot.accountSessionMap.put(Microbot.activeAccountIndex, data);
-                        logoutOtherAccounts(Microbot.activeAccountIndex);
-
                         if (manualLogin) manualLogin = false;
                     }
+
+                long now = System.currentTimeMillis();
+                if (now - lastLogoutCheck > 60000) { // every 60 seconds
+                    logoutOtherAccounts(Microbot.activeAccountIndex);
+                    lastLogoutCheck = now;
+                }
 
                 long millisSinceBreakHandler = System.currentTimeMillis() - Microbot.breakHandlerLastSeen;
 

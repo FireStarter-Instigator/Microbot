@@ -79,7 +79,7 @@ public class AutoWoodcuttingScript extends Script {
                 if (BreakHandlerScript.breakIn > 12 * 60) {if (plugin.superJammed){Microbot.log("setting plugin.flag to false"); plugin.flag = false;} return;}
                 Microbot.AccountSessionData data = Microbot.accountSessionMap.get(Microbot.activeAccountIndex);
                 if (Microbot.sealedDefXp == 0 && BreakHandlerScript.breakIn < 5 * 60 && Microbot.isLoggedIn() && Microbot.getClient().getLocalPlayer() != null) {
-                Microbot.sealedDefXp = Microbot.getClient().getRealSkillLevel(DEFENCE);}
+                Microbot.sealedDefXp = Microbot.getClient().getSkillExperience(DEFENCE);}
                 if (data != null && data.isFreshie && data.freshieRoundCount <= 10 && !freshieRound) {
                     BreakHandlerScript.breakIn = 10 * 60;
                     Microbot.log("Freshie detected and it's round is: " + data.freshieRoundCount + " reducing breaktime slightly");
