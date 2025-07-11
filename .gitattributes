@@ -1,6 +1,15 @@
+# In util package: merge normally (or union for simple files like JSON)
 runelite-client/src/main/java/net/runelite/client/plugins/microbot/util/** merge=union
+
+# In all other plugin source/test files: use ours
 runelite-client/src/main/java/net/runelite/client/plugins/** merge=ours
 runelite-client/src/test/java/net/runelite/client/plugins/** merge=ours
-.github/** merge=ours
+
+# GitHub files: use ours
+.github/** merge=union
+
+# Keep our pom.xml
 **/pom.xml merge=ours
+
+# Default fallback to ours
 * merge=ours
