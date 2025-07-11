@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019, TheStonedTurtle <https://github.com/TheStonedTurtle>
+ * Copyright (c) 2020, Jordan Atwood <jordan.atwood423@gmail.com>
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -22,21 +22,30 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package net.runelite.client.ui.table;
+package net.runelite.client.plugins.cluescrolls.clues;
 
-import lombok.Builder;
-import lombok.Data;
+import java.util.Set;
+import java.util.stream.Collectors;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import org.junit.Test;
 
-import java.awt.*;
-import java.util.Collections;
-import java.util.List;
-
-@Data
-@Builder
-public class TableRow
+public class FairyRingClueTest
 {
-	Color rowColor;
-	TableAlignment rowAlignment;
-	@Builder.Default
-	List<TableElement> elements = Collections.emptyList();
+	@Test
+	public void forTextEmptyString()
+	{
+		assertNull(FairyRingClue.forText(""));
+	}
+
+	@Test
+	public void uniqueIds()
+	{
+		final Set<Integer> clueIds = FairyRingClue.CLUES.stream()
+			.mapToInt(FairyRingClue::getItemId)
+			.boxed()
+			.collect(Collectors.toUnmodifiableSet());
+
+		assertEquals(FairyRingClue.CLUES.size(), clueIds.size());
+	}
 }

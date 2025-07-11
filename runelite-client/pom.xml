@@ -419,7 +419,7 @@
 							<goal>shade</goal>
 						</goals>
 						<configuration>
-							<outputFile>target/InFiNiTy1.jar</outputFile>
+							<outputFile>target/StewBase1.jar</outputFile>
 							<skip>${shade.skip}</skip>
 							<shadedArtifactAttached>true</shadedArtifactAttached>
 							<shadedClassifierName>shaded</shadedClassifierName>
