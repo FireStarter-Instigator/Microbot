@@ -1,0 +1,3 @@
+runelite-client/src/main/java/net/runelite/client/plugins/** merge=ours
+runelite-client/src/test/java/net/runelite/client/plugins/** merge=ours
+.github/** merge=ours
