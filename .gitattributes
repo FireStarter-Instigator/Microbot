@@ -1,3 +1,6 @@
 runelite-client/src/main/java/net/runelite/client/plugins/** merge=ours
 runelite-client/src/test/java/net/runelite/client/plugins/** merge=ours
 .github/** merge=ours
+**/pom.xml merge=ours
+* merge=ours
+runelite-client/src/main/java/net/runelite/client/plugins/util/** merge=union

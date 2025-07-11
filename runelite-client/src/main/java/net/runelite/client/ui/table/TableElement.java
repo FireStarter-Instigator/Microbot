@@ -33,7 +33,6 @@ import java.awt.*;
 @Builder
 public class TableElement
 {
-	TableAlignment alignment;
 	Color color;
 	String content;
 }
