@@ -9,7 +9,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.microbot.BoL.scripts.NeverLogoutScript;
 import net.runelite.client.plugins.microbot.Microbot;
-import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.plugins.microbot.util.dialogues.Rs2Dialogue;
 
 import javax.inject.Inject;
 import java.awt.*;
@@ -24,12 +24,9 @@ import java.awt.*;
 public class BoLPlugin extends Plugin {
 
     @Inject
-    private OverlayManager overlayManager;
-    @Inject
     private BoLConfig config;
     @Inject
     BoLScript exampleScript;
-
     @Provides
     BoLConfig provideConfig(ConfigManager configManager) {
         return configManager.getConfig(BoLConfig.class);
@@ -38,7 +35,7 @@ public class BoLPlugin extends Plugin {
 
     @Override
     protected void startUp() throws AWTException {
-        exampleScript.run();
+        exampleScript.run(config);
     }
 
     protected void shutDown() {
@@ -50,6 +47,11 @@ public class BoLPlugin extends Plugin {
         if (!Microbot.isLoggedIn()) return;
         if (config.neverLogout()) {
             NeverLogoutScript.onGameTick(event);
+        }
+        if (config.Dialogues()) {
+            if (Rs2Dialogue.isInDialogue()) {
+                System.out.println("there is a dialogue box");
+            Rs2Dialogue.clickContinue();}
         }
     }
 

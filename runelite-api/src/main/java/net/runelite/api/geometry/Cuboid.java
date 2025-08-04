@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018, Adam <Adam@sigterm.info>
+ * Copyright (c) 2020 ThatGamerBlue
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -22,53 +22,36 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package net.runelite.client.plugins.xptracker;
+package net.runelite.api.geometry;
 
-import net.runelite.api.Client;
-import net.runelite.api.WorldType;
+import net.runelite.api.coords.WorldPoint;
 
-enum XpWorldType
+public class Cuboid
 {
-	NORMAL,
-	TOURNEY,
-	DMM
-	{
-		@Override
-		int modifier(Client client)
-		{
-			return 5;
-		}
-	},
-	LEAGUE
-	{
-		@Override
-		int modifier(Client client)
-		{
-			return 5;
-		}
-	},
-	PVP_ARENA,
-	;
+	private WorldPoint southWest;
+	private WorldPoint northEast;
 
-	int modifier(Client client)
+	public Cuboid(int x1, int y1, int z1, int x2, int y2, int z2)
 	{
-		return 1;
+		this(new WorldPoint(x1, y1, z1), new WorldPoint(x2, y2, z2));
 	}
 
-	static XpWorldType of(WorldType type)
+	public Cuboid(WorldPoint southWest, WorldPoint northEast)
 	{
-		switch (type)
+		this.southWest = southWest;
+		this.northEast = northEast;
+	}
+
+	public boolean contains(WorldPoint worldPoint)
+	{
+		if (worldPoint.getPlane() < southWest.getPlane() || worldPoint.getPlane() > northEast.getPlane())
 		{
-			case NOSAVE_MODE:
-				return TOURNEY;
-			case DEADMAN:
-				return DMM;
-			case SEASONAL:
-				return LEAGUE;
-			case PVP_ARENA:
-				return PVP_ARENA;
-			default:
-				return NORMAL;
+			return false;
 		}
+		if (worldPoint.getY() < southWest.getY() || worldPoint.getY() > northEast.getY())
+		{
+			return false;
+		}
+		return worldPoint.getX() >= southWest.getX() && worldPoint.getX() <= northEast.getX();
 	}
 }

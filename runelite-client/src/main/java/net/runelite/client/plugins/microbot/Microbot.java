@@ -96,6 +96,7 @@ public class Microbot {
     public static MenuEntry targetMenu;
     public static boolean isGainingExp = false;
     public static boolean pauseAllScripts = false;
+    public static boolean runShopper = false;
     public static String status = "IDLE";
     public static boolean enableAutoRunOn = true;
     public static boolean useStaminaPotsIfNeeded = true;

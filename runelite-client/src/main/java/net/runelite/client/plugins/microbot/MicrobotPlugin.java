@@ -25,6 +25,7 @@ import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.equipment.Rs2Equipment;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Gembag;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
+import net.runelite.client.plugins.microbot.util.inventory.Rs2RunePouch;
 import net.runelite.client.plugins.microbot.util.item.Rs2ItemManager;
 import net.runelite.client.plugins.microbot.util.mouse.VirtualMouse;
 import net.runelite.client.plugins.microbot.util.mouse.naturalmouse.NaturalMouse;
@@ -47,12 +48,12 @@ import java.lang.reflect.InvocationTargetException;
 import java.time.Instant;
 
 @PluginDescriptor(
-        name = PluginDescriptor.Default + "Microbot",
-        description = "Microbot",
-        tags = {"main", "microbot", "parent"},
-        alwaysOn = true,
-        hidden = true,
-        priority = true
+	name = PluginDescriptor.Default + "Microbot",
+	description = "Microbot",
+	tags = {"main", "microbot", "parent"},
+	alwaysOn = true,
+	hidden = true,
+	priority = true
 )
 @Slf4j
 public class MicrobotPlugin extends Plugin {
@@ -147,7 +148,7 @@ public class MicrobotPlugin extends Plugin {
     @Subscribe
     public void onItemContainerChanged(ItemContainerChanged event) {
         if (event.getContainerId() == InventoryID.BANK.getId()) {
-            Rs2Bank.storeBankItemsInMemory(event);
+            Rs2Bank.updateLocalBank(event);
         } else if (event.getContainerId() == InventoryID.INVENTORY.getId()) {
             Rs2Inventory.storeInventoryItemsInMemory(event);
         } else if (event.getContainerId() == InventoryID.EQUIPMENT.getId()) {
@@ -156,19 +157,24 @@ public class MicrobotPlugin extends Plugin {
             Rs2Shop.storeShopItemsInMemory(event, event.getContainerId());
         }
     }
-
-    @Subscribe
-    public void onGameStateChanged(GameStateChanged gameStateChanged) {
-        if (gameStateChanged.getGameState() == GameState.LOGGED_IN) {
-            Microbot.setLoginTime(Instant.now());
-        }
-        if (gameStateChanged.getGameState() == GameState.HOPPING || gameStateChanged.getGameState() == GameState.LOGIN_SCREEN || gameStateChanged.getGameState() == GameState.CONNECTION_LOST) {
-            if (Rs2Bank.bankItems != null) {
-                Rs2Bank.bankItems.clear();
-            }
-            Microbot.loggedIn = false;
-        }
-    }
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged gameStateChanged)
+	{
+		if (gameStateChanged.getGameState() == GameState.LOGGED_IN)
+		{
+			Microbot.setLoginTime(Instant.now());
+			Rs2RunePouch.fullUpdate();
+			Rs2Bank.setUnknownInitialBankState();
+			// Load bank state from config when logging in
+			Rs2Bank.loadInitialBankStateFromConfig();
+		}
+		if (gameStateChanged.getGameState() == GameState.HOPPING || gameStateChanged.getGameState() == GameState.LOGIN_SCREEN || gameStateChanged.getGameState() == GameState.CONNECTION_LOST)
+		{
+			// Clear bank state when logging out
+			Rs2Bank.emptyBankState();
+			Microbot.loggedIn = false;
+		}
+	}
 
     @Subscribe
     public void onVarbitChanged(VarbitChanged event) {
@@ -258,21 +264,26 @@ public class MicrobotPlugin extends Plugin {
         }
     }
 
-    @Subscribe
-    public void onHitsplatApplied(HitsplatApplied event) {
-        // Case 1: Hitsplat applied to the local player (indicates someone or something is attacking you)
-        if (event.getActor().equals(Microbot.getClient().getLocalPlayer())) {
-            if (!event.getHitsplat().isOthers()) {
-                Rs2Player.updateCombatTime();
-            }
-        }
+	@Subscribe
+	public void onHitsplatApplied(HitsplatApplied event)
+	{
+		// Case 1: Hitsplat applied to the local player (indicates someone or something is attacking you)
+		if (event.getActor().equals(Microbot.getClient().getLocalPlayer()))
+		{
+			if (!event.getHitsplat().isOthers())
+			{
+				Rs2Player.updateCombatTime();
+			}
+		}
 
-        // Case 2: Hitsplat is applied to another player (indicates you are attacking another player)
-        else if (event.getActor() instanceof Player) {
-            if (event.getHitsplat().isMine()) {
-                Rs2Player.updateCombatTime();
-            }
-        }
+		// Case 2: Hitsplat is applied to another player (indicates you are attacking another player)
+		else if (event.getActor() instanceof Player)
+		{
+			if (event.getHitsplat().isMine())
+			{
+				Rs2Player.updateCombatTime();
+			}
+		}
 
         // Case 3: Hitsplat is applied to an NPC (indicates you are attacking an NPC)
         else if (event.getActor() instanceof NPC) {

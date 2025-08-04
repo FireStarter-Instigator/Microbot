@@ -300,14 +300,14 @@ public class WildySaferScript extends Script {
                     List<Rs2ItemModel> bones = Rs2Inventory.getBones();
 
                     for (Rs2ItemModel bone : bones) {
-                        Microbot.status = "Burying " + bone.name;
+                        Microbot.status = "Burying " + bone.getName();
 
                         if (Rs2Inventory.hover1(bone)) {
                             Rs2Player.waitForAnimation(); // wait for bury to start
                             sleep(200, 250); // simulate reaction time
                             sleep(400, 600); // short delay before next
                         } else {
-                            Microbot.log("Failed to hover over: " + bone.name);
+                            Microbot.log("Failed to hover over: " + bone.getName());
                         }
                     }
                 }

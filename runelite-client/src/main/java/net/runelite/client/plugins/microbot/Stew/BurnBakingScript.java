@@ -1,5 +1,6 @@
 package net.runelite.client.plugins.microbot.Stew;
 
+import com.google.inject.Inject;
 import net.runelite.api.*;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldArea;
@@ -45,7 +46,10 @@ public class BurnBakingScript extends Script {
     public static final WorldArea GE_AREA = new WorldArea(3133, 3452, 69, 68, 0);
     public static WorldPoint CLAN_HALL_ENTRANCE = new WorldPoint(3183, 3471,0);
     private int PORTAL_ID_GE = 41724;
-    private StewPlugin stewPlugin;
+    private boolean noUncookedStewInBank = false;
+    public boolean stewStuck;
+    @Inject
+    StewPlugin stewPlugin;
 
     public boolean run() {
         Microbot.enableAutoRunOn = false;
@@ -54,6 +58,10 @@ public class BurnBakingScript extends Script {
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {
             try {
                 if (!Microbot.cook){return;}
+                if (GE_AREA.contains(Rs2Player.getWorldLocation())) {reEnterClanHall();
+                    sleep(10000);
+                    if (GE_AREA.contains(Rs2Player.getWorldLocation())) {Microbot.cook = false;}
+                    return;}
                 if (firstRun) {
                     Rs2Antiban.resetAntibanSettings();
                     Rs2Antiban.antibanSetupTemplates.applyCookingSetup();
@@ -68,9 +76,9 @@ public class BurnBakingScript extends Script {
                     int currentCookingLevel = Microbot.getClient().getRealSkillLevel(Skill.COOKING);
 
                     // If the target cooking level is reached, stop the script
-                    if (currentCookingLevel >= targetCookingLevel) {
+                    if (currentCookingLevel >= targetCookingLevel && noUncookedStewInBank) {
                         walkToBanker();
-                        if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+                        if (!Rs2Bank.isOpen() || stewStuck) {
                             openNearestBank();
                         }
                         sleepUntil(Rs2Bank::isOpen, 30000);
@@ -102,9 +110,9 @@ public class BurnBakingScript extends Script {
 
 
                     // If cooking level is between 25 and 40, decide to cook stew
-                    if (currentCookingLevel < 41 && currentCookingLevel >= 25 && shouldCookStew() && Rs2Inventory.hasItem("Uncooked stew")) {
-                        System.out.println("WeShouldCookStew");
-                        Microbot.log("You've tried to prepare cake between level 25 and 40 so maybe you wanna make stew. Making stew now.");
+                    if (currentCookingLevel >= 25 && shouldCookStew() && Rs2Inventory.hasItem("Uncooked stew")) {
+                        Microbot.log("WeShouldCookStew");
+                        //Microbot.log("You've tried to prepare cake between level 25 and 40 so maybe you wanna make stew. Making stew now.");
                         manageRunEnergy();
                         cookItem("Uncooked stew");
                         Microbot.naturalMouse.moveOffScreen();
@@ -131,7 +139,7 @@ public class BurnBakingScript extends Script {
                         if (Rs2Inventory.contains("Bucket", "Pot") || Rs2Inventory.isEmpty()) {
                             prepareCake();
                         }
-                    } else if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+                    } else if (!Rs2Bank.isOpen()) {
                         // Check if inventory has required items
                         if (Rs2Inventory.contains(1944) && Rs2Inventory.contains("Bucket of milk") &&
                                 Rs2Inventory.contains("Pot of flour") && Rs2Inventory.contains("Cake tin")) {
@@ -139,7 +147,7 @@ public class BurnBakingScript extends Script {
                         } else if (Rs2Inventory.contains("Cake") && Rs2Inventory.contains("Burnt cake") || !Rs2Inventory.hasItem("Uncooked cake")) {
                             System.out.println("Cake and burnt cake found and no uncooked cake, opening bank");
                             walkToBanker();
-                            if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+                            if (!Rs2Bank.isOpen() || stewStuck) {
                                 openNearestBank();
                             }
                             sleepUntil(Rs2Bank::isOpen, 30000);
@@ -174,28 +182,40 @@ public class BurnBakingScript extends Script {
                         }
                     }
 
-                    // Additional check if the bank is open
-                    if (Rs2Bank.isOpen() && currentCookingLevel >= 40 && Rs2Bank.hasItem(1944)) {
-                        System.out.println("Egg found after opening bank.");
-                        prepareCake();
-                    } else if (Rs2Bank.isOpen() && currentCookingLevel >= 40){
+                    /// CHANGING THIS TO DICTATE UNCOOKED STEW IN BANK BOOLEAN
+                    if (Rs2Bank.isOpen() && currentCookingLevel >= 40 && !Rs2Bank.hasItem(UNCOOKED_STEW) && !Rs2Inventory.contains(UNCOOKED_STEW)) {
+                        Microbot.log("NO UNCOOKED STEW IN BANK");
+                        noUncookedStewInBank = true;
+                        //prepareCake();
+                    } else if (Rs2Bank.isOpen() && currentCookingLevel >= 40) {
                         if (Rs2Bank.hasItem("Uncooked cake")) {
                             System.out.println("bank has uncooked cake, withdrawing to cook");
                             Rs2Bank.depositAll();
                             Rs2Bank.withdrawX("Uncooked cake", 14);
-                            sleep(400,900);
+                            sleep(400, 900);
                             Rs2Bank.closeBank();
                             manageRunEnergy();
                             cookItem("Uncooked cake");
                         }
                     }
 
+                /// CHANGING THIS TO DICTATE UNCOOKED STEW IN BANK BOOLEAN
+                if (Rs2Bank.isOpen() && currentCookingLevel > 40 && (Rs2Bank.count(UNCOOKED_STEW) < 28 && Rs2Bank.count(UNCOOKED_STEW) > 0) && !Rs2Inventory.contains(UNCOOKED_STEW)) {
+                    Microbot.log("NO UNCOOKED STEW IN BANK");
+                    noUncookedStewInBank = true;
+                    Rs2Bank.withdrawAll(UNCOOKED_STEW);
+                    sleep(5000);
+                    cookItem("Uncooked stew");
+                    Microbot.log("fringe case of < 28 uncooked stews in bank loop, fixed by doing cook cycle");
+                    //prepareCake();
+                }
+
                     // If cooking level is between 25 and 40, and inventory doesn't have uncooked stew, prepare stew
-                    if (currentCookingLevel < 40 && !Rs2Inventory.contains("Uncooked stew")) {
+                    if (!Rs2Inventory.contains("Uncooked stew")) {
                         Microbot.log("hitting 193, for prepare stew");
                         if (!Rs2Player.isAnimating()) { walkToBanker();
                             Rs2Npc.getBankerNPC();
-                            if (!Rs2Bank.isOpen() || stewPlugin.stuck) {openNearestBank();}
+                            if (!Rs2Bank.isOpen() || stewStuck) {openNearestBank();}
                             sleepUntil(Rs2Bank::isOpen, 30000);
                             sleep(600,1000);
                             Rs2Bank.depositAll();}
@@ -245,7 +265,7 @@ public class BurnBakingScript extends Script {
             walkToBankerReset();
         }
 
-        if (stewPlugin.stuck) {
+        if (stewStuck) {
             Microbot.log("4 minutes stuck in burn baking script, attempting bank reset");
             walkToBankerReset();}
     }
@@ -279,7 +299,7 @@ public class BurnBakingScript extends Script {
         // Check if the player is within 4 tiles of the banker
         if (playerWorldLocation.distanceTo(bankerWorldLocation) <= 4) {
             // If within 4 tiles, just open the bank
-            if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+            if (!Rs2Bank.isOpen() || stewStuck) {
                 openNearestBank();
                 sleepUntil(() -> !Rs2Player.isMoving(), 45000);
                 Rs2Bank.depositAll();
@@ -313,7 +333,7 @@ public class BurnBakingScript extends Script {
         // Wait for the player to finish walking
         waitForWalking();
 
-        if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+        if (!Rs2Bank.isOpen() || stewStuck) {
             openNearestBank();
             sleep(5000);
             Rs2Bank.depositAll();
@@ -329,8 +349,8 @@ public class BurnBakingScript extends Script {
 
         if (bankers.isEmpty()) {
             Microbot.log("No bankers found.");
-            System.out.println("Initiating interact with range");
-            findAndInteractWithNearestRange();
+            Microbot.log("Initiating interact with range if not at ge"); /// how else can we know if we in clan hall
+            if (!GE_AREA.contains(Rs2Player.getWorldLocation())) {findAndInteractWithNearestRange();}
             return;
         }
 
@@ -349,10 +369,12 @@ public class BurnBakingScript extends Script {
         // Check if the player is within 4 tiles of the banker
         if (playerWorldLocation.distanceTo(bankerWorldLocation) <= 4) {
             // If within 4 tiles, just open the bank
-            if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
-                openNearestBank();
+            if (!Rs2Bank.isOpen() || stewStuck || Rs2Inventory.isEmpty() || Rs2Inventory.contains(1922)) {
+                openNearestBank1();
                 sleepUntil(() -> !Rs2Player.isMoving(), 45000);
+                sleep(1200);
                 Rs2Bank.depositAll();
+                sleep(1200);
             }
             return;
         }
@@ -383,10 +405,12 @@ public class BurnBakingScript extends Script {
         // Wait for the player to finish walking
         waitForWalking();
 
-        if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
-            openNearestBank();
+        if (!Rs2Bank.isOpen() || stewStuck || Rs2Inventory.isEmpty() || Rs2Inventory.contains(1922)) {
+            openNearestBank1();
             sleepUntil(() -> !Rs2Player.isMoving(), 45000);
+            sleep(1200);
             Rs2Bank.depositAll();
+            sleep(1200);
         }
     }
 
@@ -399,13 +423,21 @@ public class BurnBakingScript extends Script {
     }
 
     public void openNearestBank() {
-        if (!Rs2Bank.isOpen() || stewPlugin.stuck || stewPlugin.stuck) {
+        if (!Rs2Bank.isOpen() || stewStuck || Rs2Inventory.emptySlotCount() > 13) {
             Rs2NpcModel nearestBanker = getBankerNPC();  // Find the closest NPC that has "Bank" action
             if (nearestBanker != null) {
                 Rs2Npc.interact(nearestBanker, "Bank");
                 sleepUntil(Rs2Bank::isOpen, 5000);
             }
         }
+    }
+
+    public void openNearestBank1() {
+            Rs2NpcModel nearestBanker = getBankerNPC();  // Find the closest NPC that has "Bank" action
+            if (nearestBanker != null) {
+                Rs2Npc.interact(nearestBanker, "Bank");
+                sleepUntil(Rs2Bank::isOpen, 5000);
+            }
     }
 
     private void waitForWalking() {
@@ -447,9 +479,9 @@ public class BurnBakingScript extends Script {
         boolean inventoryHasFullRawAnchovy = Rs2Inventory.hasItemAmount("Raw anchovies", 28);
         if (currentCookingLevel < 25) {
             if (!Rs2Inventory.hasItem(RAW_ANCHOVIES)) {
-                if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+                if (!Rs2Bank.isOpen() || stewStuck) {
                         walkToBanker();
-                        if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+                        if (!Rs2Bank.isOpen() || stewStuck) {
                             openNearestBank();
                         }
                         sleepUntil(Rs2Bank::isOpen, 25000);
@@ -457,6 +489,17 @@ public class BurnBakingScript extends Script {
                             sleep(600);
                             Rs2Bank.depositAll();
                         }
+                }
+
+                if (Rs2Inventory.isEmpty() || Rs2Inventory.contains(1922)) {
+                    Microbot.log ("Inventory is empty or has a cert");
+                    walkToBanker();
+                    sleep(5000);
+                    openNearestBank1();
+                    sleep(2500);
+                    Rs2Bank.depositAll();
+                    sleep(1250);
+                    Microbot.log("walked to nearest bank and opened bank and desposited all");
                 }
 
                 if (Rs2Bank.isOpen()) {
@@ -467,7 +510,10 @@ public class BurnBakingScript extends Script {
                         {Rs2Bank.depositAll();}
                         sleep(500, 1000);
                         Rs2Bank.withdrawX(RAW_ANCHOVIES, 28);
-                        Rs2Bank.closeBank();
+                        sleep(1200);
+                        if (Rs2Inventory.contains(RAW_ANCHOVIES)) {Rs2Bank.closeBank();}
+                        else Microbot.log ("no anchovies in inventory, attempting to withdraw again");
+                        Rs2Bank.withdrawX(RAW_ANCHOVIES, 28); sleep(1000); Rs2Bank.closeBank();
                         manageRunEnergy();
                         cookItem("Raw anchovies");
                     }
@@ -487,11 +533,11 @@ public class BurnBakingScript extends Script {
             // holy crap fix this, state?  cooking? when cooking?
             // Step 2: Check if we need to open the bank and find ingredients
             if (!Rs2Inventory.hasItem("Pot of flour", true) || !Rs2Inventory.hasItem("Bucket of water", true)) {
-                if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+                if (!Rs2Bank.isOpen() || stewStuck) {
                     if(Rs2Inventory.hasItem("Bread", true) && !Rs2Inventory.hasItem("Bread dough", true)){
                         System.out.println("going to the bank to restock bread dough");
                         walkToBanker();
-                        if (!Rs2Bank.isOpen() || stewPlugin.stuck) {openNearestBank();}
+                        if (!Rs2Bank.isOpen() || stewStuck) {openNearestBank();}
                         sleepUntil(Rs2Bank::isOpen, 25000);
                     }
                     if (Rs2Inventory.hasItem("Bread", true) &&
@@ -503,7 +549,7 @@ public class BurnBakingScript extends Script {
                     if(!cookingBread) {
                         System.out.println("going to the bank to combine bread");
                         walkToBanker();
-                        if (!Rs2Bank.isOpen() || stewPlugin.stuck) {openNearestBank();}
+                        if (!Rs2Bank.isOpen() || stewStuck) {openNearestBank();}
                         sleepUntil(Rs2Bank::isOpen, 25000);
                     }
 
@@ -543,7 +589,7 @@ public class BurnBakingScript extends Script {
                         System.out.println("Missing ingredients in the bank for bread-making.");
                         Microbot.log("Could not find flour or water in the bank for bread-making.");
                     }
-                } else if (!Rs2Bank.isOpen() || stewPlugin.stuck && Rs2Inventory.isEmpty()) {Rs2Bank.openBank();}
+                } else if (!Rs2Bank.isOpen() || stewStuck && Rs2Inventory.isEmpty()) {Rs2Bank.openBank();}
             }
             // Step 5: If we already have flour and water in the inventory
             else if (Rs2Inventory.hasItem(POT_OF_FLOUR) && Rs2Inventory.hasItem(BUCKET_OF_WATER)) {
@@ -583,10 +629,11 @@ public class BurnBakingScript extends Script {
             interactWithBowlAndPotato();
         } else {
             // Open bank if it's not open
-            if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+            if (!Rs2Bank.isOpen() || stewStuck || Rs2Inventory.emptySlotCount() > 13) {
                 walkToBanker();
-                if (!Rs2Bank.isOpen() || stewPlugin.stuck) {openNearestBank();}
+                if (!Rs2Bank.isOpen() || stewStuck || Rs2Inventory.emptySlotCount() > 13) {openNearestBank();}
                 sleepUntil(Rs2Bank::isOpen, 30000);
+                if (Rs2Inventory.emptySlotCount() > 13) Rs2Bank.depositAll(); sleep(1250);
             }
 
             // the first if statements checks basically if there is no ingredients to make incomplete stew
@@ -646,7 +693,7 @@ public class BurnBakingScript extends Script {
 
     private void interactWithBowlAndMeat(String meatType) {
         // Check if the bank is closed and the necessary items are available
-        if (!Rs2Bank.isOpen() || stewPlugin.stuck && Rs2Inventory.hasItem("Incomplete stew") && Rs2Inventory.hasItem(meatType)) {
+        if (!Rs2Bank.isOpen() || stewStuck && Rs2Inventory.hasItem("Incomplete stew") && Rs2Inventory.hasItem(meatType)) {
 
             // Combine the "Incomplete stew" with the specified meatType ("Cooked meat" or "Cooked chicken")
             Rs2Inventory.combineClosest("Incomplete stew", meatType);
@@ -680,7 +727,7 @@ public class BurnBakingScript extends Script {
             Rs2Bank.closeBank();
         }
 
-        if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+        if (!Rs2Bank.isOpen() || stewStuck) {
             Rs2Inventory.combineClosest("Bowl of water","Potato");
             sleep(1550, 2180);
             Rs2Keyboard.keyPress(KeyEvent.VK_SPACE);
@@ -855,7 +902,7 @@ public class BurnBakingScript extends Script {
 
     private void prepareCake() {
         System.out.println("Entered prepare cake method");
-        if (!Rs2Bank.isOpen() || stewPlugin.stuck && Rs2Inventory.contains(1944) && Rs2Inventory.contains("Bucket of milk") && Rs2Inventory.contains("Pot of flour") && Rs2Inventory.contains("Cake tin")) {
+        if (!Rs2Bank.isOpen() || stewStuck && Rs2Inventory.contains(1944) && Rs2Inventory.contains("Bucket of milk") && Rs2Inventory.contains("Pot of flour") && Rs2Inventory.contains("Cake tin")) {
             interactWithCakeTin();
             depositAndWithdrawItems();
         } else {
@@ -864,9 +911,9 @@ public class BurnBakingScript extends Script {
                 depositAndWithdrawItems();
                 interactWithCakeTin();
             }
-            if (!Rs2Bank.isOpen() || stewPlugin.stuck) {
+            if (!Rs2Bank.isOpen() || stewStuck) {
                 walkToBanker();
-                if (!Rs2Bank.isOpen() || stewPlugin.stuck) {openNearestBank();}
+                if (!Rs2Bank.isOpen() || stewStuck) {openNearestBank();}
                 System.out.println("Attempted to open the bank");
                 sleepUntil(Rs2Bank::isOpen, 30000);
             }

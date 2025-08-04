@@ -1,6 +1,7 @@
 package net.runelite.client.plugins.microbot.BanksShopper;
 
 import net.runelite.api.GameState;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
@@ -24,6 +25,9 @@ public class BanksShopperScript extends Script {
     public static String version = "1.3.0";
 
     private final BanksShopperPlugin plugin;
+    WorldPoint faladorShopPoint = new WorldPoint(2957, 3387, 0);
+
+
     private ShopperState state = ShopperState.SHOPPING;
 
     public BanksShopperScript(final BanksShopperPlugin plugin) {
@@ -67,7 +71,11 @@ public class BanksShopperScript extends Script {
                             shutdown();
                             return;
                         }
-
+                        /// / how to prevent triggering this even further
+                        /// / this is suppose to be a walking feature so that when finished trading they shop, but may not be needed
+                        /*if (!Rs2Shop.isOpen() && Rs2Player.getWorldLocation().distanceTo(faladorShopPoint) > 9 && !Rs2Player.isMoving()) {
+                            Rs2Walker.walkTo(faladorShopPoint);
+                        }*/
                         Rs2Shop.openShop(plugin.getNpcName(), plugin.isUseExactNaming());
                         Rs2Random.waitEx(1800, 300); // this wait is required ensure that Rs2Shop.shopItems has been updated before we proceed.
 

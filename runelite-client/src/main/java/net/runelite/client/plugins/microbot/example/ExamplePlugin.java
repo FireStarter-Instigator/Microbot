@@ -86,6 +86,11 @@ public class ExamplePlugin extends Plugin {
             attackDelay = true;
             tickCount = 0; // Reset the tick counter
         }
+
+        Microbot.log("Message received: '" + event.getMessage() + "'");
+        if (event.getMessage().toLowerCase().contains("is already in your clan.")) {
+            Microbot.log("registered already in clan message");
+        }
     }
 
         }

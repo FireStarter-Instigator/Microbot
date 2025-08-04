@@ -88,12 +88,12 @@ public class StewPlugin extends Plugin {
     private void startInventoryWatcher() {
         inventoryWatcher = new Thread(() -> {
 
-            int previousCount = Rs2Inventory.items().size();
+            int previousCount = (int) Rs2Inventory.items().count();
 
             while (!Thread.currentThread().isInterrupted()) {
                 sleep(1000); // Don't hammer the CPU
 
-                int currentCount = Rs2Inventory.items().size();
+                int currentCount = (int) Rs2Inventory.items().count();
 
                 if (currentCount != previousCount) {
                     inventoryIdle = false;
@@ -114,6 +114,10 @@ public class StewPlugin extends Plugin {
         inventoryWatcher.start();
     }
 
+    public boolean stewStuck() {
+        return burnBakingScript.stewStuck = stuck;
+    }
+
     @Subscribe
     public void onChatMessage(ChatMessage event) {
 
@@ -121,6 +125,13 @@ public class StewPlugin extends Plugin {
             if (event.getMessage().equals("Other player declined trade.")) {
                 Microbot.log("detected declined trade message");
                 traderScript.DeclinedTradeMessage = true;
+            }
+        }
+
+        if (config.clanInviter()) {
+            if (event.getMessage().toLowerCase().contains("is already in your clan.")) {
+                Microbot.log("registered already in clan message");
+                clanInviterScript.AlreadyInClanMessage = true;
             }
         }
 
@@ -188,6 +199,7 @@ public class StewPlugin extends Plugin {
         if (tickCount >= 250) {
             Microbot.log("250 ticks without moving, animating or inventory change and while cooking");
             stuck = true;
+            Microbot.log("Stuck is true in plugin");
         }
 
         if (Microbot.cook) update();

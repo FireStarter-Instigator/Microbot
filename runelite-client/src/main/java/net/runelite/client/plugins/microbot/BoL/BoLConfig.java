@@ -25,4 +25,13 @@ public interface BoLConfig extends Config {
         return false;
     }
 
+    @ConfigItem(
+            keyName = "Dialogues",
+            name = "Dialogues",
+            description = "every tick runs continue dialogues"
+    )
+    default boolean Dialogues() {
+        return false;
+    }
+
 }

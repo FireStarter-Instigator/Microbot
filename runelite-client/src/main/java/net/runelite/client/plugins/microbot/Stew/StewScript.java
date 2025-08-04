@@ -16,10 +16,13 @@ import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
+import net.runelite.client.plugins.microbot.globval.enums.InterfaceTab;
+import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.dialogues.Rs2Dialogue;
 import net.runelite.client.plugins.microbot.util.gameobject.Rs2GameObject;
 import net.runelite.client.plugins.microbot.util.inventory.Rs2Inventory;
 import net.runelite.client.plugins.microbot.util.keyboard.Rs2Keyboard;
+import net.runelite.client.plugins.microbot.util.math.Rs2Random;
 import net.runelite.client.plugins.microbot.util.npc.Rs2Npc;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
 import net.runelite.client.plugins.microbot.util.player.Rs2PlayerModel;
@@ -36,6 +39,7 @@ import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static net.runelite.api.gameval.ItemID.*;
 import static net.runelite.api.gameval.ItemID.Cert.BURNT_STEW;
@@ -60,7 +64,7 @@ public class StewScript extends Script {
     private boolean shortbow = false;
     private boolean muled = false;
     private boolean finalCall  = false;
-    public static WorldPoint MULE = new WorldPoint(3334, 3303,0);
+    public static WorldPoint MULE = new WorldPoint(3329, 3300,0);
     public static WorldPoint CLAN_HALL_ENTRANCE = new WorldPoint(3183, 3471,0);
     public static WorldPoint SKIP_WIZARDS = new WorldPoint (3243, 3464,0);
     public static WorldPoint FALADOR_SHOP = new WorldPoint(2958, 3387,0);
@@ -108,6 +112,12 @@ public class StewScript extends Script {
                     if (Microbot.getClient().getWorld() != targetWorldMule) {
                         Microbot.hopToWorld(targetWorldMule);}
                     if (!Rs2Inventory.contains(1922)) {
+                        if (Rs2Player.getWorldLocation().distanceTo(MULE) > 8) {
+                            walkTo(MULE);
+                        }
+                        if (Rs2Player.getWorldLocation().distanceTo(MULE) > 5) {
+                            walkFastCanvas(MULE);
+                        }
                         if (checkForHighRankMembers() && !Rs2Dialogue.isInDialogue()) {
                             String targetPlayer = highRankMemberModel.getPlayer().getName();
                             WorldPoint location = highRankMemberModel.getPlayer().getWorldLocation();
@@ -117,20 +127,33 @@ public class StewScript extends Script {
                                 if (Rs2Widget.getWidget(21954561) == null) {
                                     Rs2Player.trade(highRankMemberModel);
                                 }
+                                sleepUntil(() -> Rs2Widget.getWidget(21954561) != null, 2000);
+                                Microbot.log("no instant trade window after 2 seconds, trading all admins");
+                                if(Rs2Widget.getWidget(21954561) == null) tradeAllHighRankMembersExceptFirst(); Microbot.log("all admins have been traded with, or trade window showed up");
+                                sleep(2500);
+                                Microbot.log("32.5 seconds waiting for trade window sleep before returning");
                                 sleepUntil(() -> Rs2Widget.getWidget(21954561) != null, 30000);
-                                Microbot.log("30 seconds waiting for trade window sleep, will attempt to trade again");
                                 if (Rs2Widget.getWidget(21954561) != null)
                                 {
-                                    sleepUntil(StewScript::otherPlayerAcceptedSafe, 120000);
-                                    sleep(5000);
-                                    Rs2Widget.clickWidget(21954570);
-                                Microbot.log("Clicked first accept");
-                                // Wait until first accept widget disappears
-                                sleepUntil(() -> Rs2Widget.getWidget(21954570) == null, 120000); // wait up to 5 seconds
-                                Rs2Widget.clickWidget(21889049);
-                                Microbot.log("Clicked second accept");
-                                // Wait until second accept widget disappears
-                                sleepUntil(() -> Rs2Widget.getWidget(21889049) == null, 120000);
+                                    Microbot.log("Trade window found! Waiting for other player to accept");
+                                    boolean accepted = sleepUntil(StewScript::otherPlayerAcceptedSafe, 300000);
+
+                                    if (accepted) {
+                                        Microbot.log("Other player accepted - continuing with trade in 5 seconds");
+                                        sleep(5000);
+                                        Rs2Widget.clickWidget(21954570);
+                                        Microbot.log("sent Click first accept");
+                                        // Wait until first accept widget disappears
+                                        sleepUntil(() -> Rs2Widget.getWidget(21954570) == null, 120000); // wait up to 5 seconds
+                                        Rs2Widget.clickWidget(21889049);
+                                        Microbot.log("sent click second accept");
+                                        // Wait until second accept widget disappears
+                                        sleepUntil(() -> Rs2Widget.getWidget(21889049) == null, 120000);
+                                        // Continue with your trading logic here
+                                    } else {
+                                        Microbot.log("Timed out after 5 minutes - other player didn't accept");
+                                        return; // or whatever cleanup you need
+                                    }
                                 }
 
                             }
@@ -139,21 +162,33 @@ public class StewScript extends Script {
 
                         if (Rs2Dialogue.isInDialogue()) {
                             Rs2Dialogue.keyPressForDialogueOption(1); //this should be accepting into a clan
+                            sleep(10000);
+                            boolean isInClan = Rs2Player.getPlayers(Rs2PlayerModel::isClanMember, true)
+                                    .findAny()
+                                    .isPresent();
+                            if (isInClan) {
+                                Microbot.log("I'm in clan, entering chat channel");
+                                enterClanChannel();
+                                sleep(5000);
+                            }
                         }
-                    } else {
+                    }
                     boolean isInClan = Rs2Player.getPlayers(Rs2PlayerModel::isClanMember, true)
                             .findAny()
                             .isPresent();
+
+
                     if (isInClan && Rs2Inventory.contains(1922)) {
                         Microbot.clanHall = true;
                         muled = true;
+                        Microbot.log("IS IN CLAN AND CERTIFICATE IN INVENTORY, ATTEMPTING LOGOUT");
                         Rs2Player.logout(); //gets them out of mule world
                         sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 10000);
                         if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN){Rs2Player.logout();}
                         sleepUntil(() -> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 60500 * 5);
                         return;
                     }
-                    }
+
                     return;
                 } else {Microbot.log("Have muled or not registering mule area, running sorter command");
                 if (FALADOR_SHOP_AREA.contains(Rs2Player.getWorldLocation()) && Rs2Inventory.contains(BURNT_STEW)){
@@ -178,6 +213,131 @@ public class StewScript extends Script {
         return true;
     }
 
+    public void tradeAllHighRankMembersExceptFirst() {
+        ClanChannel clanChannel = Microbot.getClient().getClanChannel();
+        if (clanChannel == null) return;
+
+        List<ClanChannelMember> members = clanChannel.getMembers();
+
+        List<Rs2PlayerModel> adminPlayers = Rs2Player.getPlayers(p -> {
+            String name = p.getPlayer().getName();
+            return members.stream().anyMatch(m ->
+                    m.getName().equalsIgnoreCase(name) &&
+                            m.getRank().getRank() == ClanRank.ADMINISTRATOR.getRank());
+        }, true).collect(Collectors.toList());
+
+        if (adminPlayers.size() < 2) return;
+
+        for (int i = 1; i < adminPlayers.size(); i++) {
+            Rs2PlayerModel admin = adminPlayers.get(i);
+            String targetName = admin.getPlayer().getName();
+
+            if (targetName.equalsIgnoreCase(Microbot.getClient().getLocalPlayer().getName())) {
+                continue;
+            }
+
+            if (Rs2Dialogue.isInDialogue()) {
+                Microbot.log("In dialogue, stopping admin trade loop.");
+                break;
+            }
+
+            Microbot.log("Attempting trade with admin: " + targetName);
+            if (Rs2Widget.getWidget(21954561) == null) {
+                Rs2Player.trade(admin);
+            }
+
+            // Wait a short time to see if trade window opens from their response
+            boolean tradeOpened = sleepUntil(() -> Rs2Widget.getWidget(21954561) != null, 2000);
+
+            if (tradeOpened) {
+                Microbot.log("Trade opened by " + targetName + ", stopping further admin trade attempts.");
+                break; // Stop trading others to avoid canceling the current trade
+            }
+
+            Microbot.log("No trade response from " + targetName + ", trying next admin...");
+        }
+    }
+
+    private void enterClanChannel1() {
+        ClanChannel clanChannel = Microbot.getClient().getClanChannel();
+        if (clanChannel == null) {
+            Microbot.log("Clan channel is null");
+            Rs2Tab.switchToGroupingTab();
+            sleep(2400);
+            Rs2Reflection.invokeMenu(
+                    -1,                  // param0 (usually -1 for top-level buttons)
+                    46333955,             // param1 (widget ID)
+                    MenuAction.CC_OP.getId(), // opcode for interface actions
+                    1,                   // identifier (button index)
+                    -1,                  // itemId
+                    "Your Clan", // option
+                    "",                  // target text
+                    0, 0                 // x, y (mouse pos, often ignored)
+            );
+            sleep(2400);
+            Microbot.log("now trying invoke menu");
+            Rs2Reflection.invokeMenu(
+                    -1,                  // param0 (usually -1 for top-level buttons)
+                    45940744,             // param1 (widget ID)
+                    MenuAction.CC_OP.getId(), // opcode for interface actions
+                    1,                   // identifier (button index)
+                    -1,                  // itemId
+                    "Chat", // option
+                    "",                  // target text
+                    0, 0                 // x, y (mouse pos, often ignored)
+            );
+            sleep(10000);
+            Microbot.log("Switched to tab and smacked the chat button");
+        }
+    }
+
+    private void enterClanChannel() {
+        ClanChannel clanChannel = Microbot.getClient().getClanChannel();
+        if (clanChannel == null) {
+            Microbot.log("Clan channel is null");
+            Rs2Tab.switchToGroupingTab();
+            sleep(2400);
+            Rs2Reflection.invokeMenu(
+                    -1,                  // param0 (usually -1 for top-level buttons)
+                    46333955,             // param1 (widget ID)
+                    MenuAction.CC_OP.getId(), // opcode for interface actions
+                    1,                   // identifier (button index)
+                    -1,                  // itemId
+                    "Your Clan", // option
+                    "",                  // target text
+                    0, 0                 // x, y (mouse pos, often ignored)
+            );
+            sleep(2400);
+            Microbot.log("now trying invoke menu");
+            Rs2Reflection.invokeMenu(
+                    -1,                  // param0 (usually -1 for top-level buttons)
+                    45940744,             // param1 (widget ID)
+                    MenuAction.CC_OP.getId(), // opcode for interface actions
+                    1,                   // identifier (button index)
+                    -1,                  // itemId
+                    "Chat", // option
+                    "",                  // target text
+                    0, 0                 // x, y (mouse pos, often ignored)
+            );
+            sleep(10000);
+            sleep(5000);
+            Microbot.log("now trying invoke menu");
+            Rs2Reflection.invokeMenu(
+                    -1,                  // param0 (usually -1 for top-level buttons)
+                    45940744,             // param1 (widget ID)
+                    MenuAction.CC_OP.getId(), // opcode for interface actions
+                    1,                   // identifier (button index)
+                    -1,                  // itemId
+                    "Chat", // option
+                    "",                  // target text
+                    0, 0                 // x, y (mouse pos, often ignored)
+            );
+            Microbot.log("tried two attempts with a 15 second sleep inbetween");
+            sleep(10000);
+        }
+        if (clanChannel == null) {Microbot.log("Clan channel is still null after 10 seconds, sending single invoke"); enterClanChannel1();}
+    }
+
     private void clanHallMethod(){
         if(MULE_AREA.contains(Rs2Player.getWorldLocation())) {
             walkTo(SKIP_WIZARDS);
@@ -189,7 +349,8 @@ public class StewScript extends Script {
         }
         if (GE_AREA.contains(Rs2Player.getWorldLocation()) && !Microbot.finishedCooking) {
             walkTo(CLAN_HALL_ENTRANCE); //just incase you're not close enough to interact with the portal
-            Rs2GameObject.interact(PORTAL_ID_GE);
+            if (Microbot.getClient().getWorld() == targetWorldMule) {Rs2Player.logout();}
+                Rs2GameObject.interact(PORTAL_ID_GE);
             sleepUntil(Rs2Dialogue::isInDialogue);
             if (Rs2Dialogue.isInDialogue()){
                 Rs2Dialogue.keyPressForDialogueOption(1); //this should be accepting into the clan hall
@@ -207,13 +368,28 @@ public class StewScript extends Script {
     public boolean checkInventoryAndSetFlags() {
         // Check if certificate is in inventory
         if (Rs2Inventory.contains(1922)) {
+            Microbot.log("WE FOUND 1922 = BOWL OF WATER CERTIFICATE, NOW HOPPING");
             muled = true;
             Microbot.clanHall = true;
+            Rs2Player.logout();
+            sleepUntil(()-> Microbot.getClient().getGameState() == GameState.LOGIN_SCREEN, 10000);
+            if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN) {
+                Rs2Player.logout();
+                sleep(15000);
+            }
+            if (Microbot.getClient().getGameState() != GameState.LOGIN_SCREEN) {
+            List<Integer> f2pWorlds = Arrays.asList(
+                    301, 308, 316, 326, 335, 382, 383, 384, 498, 451, 452, 453, 454, 455, 456, 475, 476, 469, 483, 552, 553, 554, 555
+            );
+            int randomIndex = Rs2Random.between(0, f2pWorlds.size() - 1);
+            int randomF2PWorld = f2pWorlds.get(randomIndex);
+            Microbot.hopToWorld(randomF2PWorld);}
             return true;
         }
 
         // Check if food is in inventory
         if (hasFood()) {
+            Microbot.log("HAS FOOD IS TRUE, APPROPRIATELY?");
             muled = true;
             Microbot.clanHall = true;
             Microbot.cook = true;
@@ -239,48 +415,6 @@ public class StewScript extends Script {
                 Rs2Inventory.contains(ItemID.BURNT_STEW);
         // Add more food items as needed
     }
-
-    /*private void goToShopMethod() {
-        Microbot.log("how are you getting into go to shop");
-
-        // First, handle world hopping with proper waiting
-        if (!isInCorrectWorld()) {
-            if (!handleWorldHopping()) {
-                return; // Exit if world hopping failed or is in progress
-            }
-        }
-        Microbot.log("after world hopping");
-
-        // Location and movement logic
-        if (!FALADOR_AREA.contains(Rs2Player.getWorldLocation())) {
-            walkTo(FALADOR_SHOP);
-            return;
-        }
-
-        if (FALADOR_AREA.contains(Rs2Player.getWorldLocation())
-                && !FALADOR_SHOP_AREA.contains(Rs2Player.getWorldLocation())) {
-            walkTo(FALADOR_SHOP);
-            walkFastCanvas(FALADOR_SHOP);
-            return;
-        }
-
-        // Only proceed with shop logic if we're in the correct world
-        if (isInCorrectWorld()) {
-            handleShopLogic();
-        }
-        Microbot.log("leaving handleshop logic block");
-
-        // Check if we're done
-        if (!Rs2Inventory.contains(BURNT_STEW)) {
-            Microbot.log("burnt stews have all been sold finished");
-            Microbot.goToShop = false;
-            finalCall = true;
-            String playerName = Microbot.getClient().getLocalPlayer().getName();
-            assert playerName != null;
-            addDoneCharacter(playerName);
-            Microbot.shutDownAutoLogin = true;
-        }
-    }*/
 
     private void goToShopMethod() {
         Microbot.log("=== ENTERING goToShopMethod ===");
@@ -329,6 +463,20 @@ public class StewScript extends Script {
         }
 
         Microbot.log("=== EXITING goToShopMethod ===");
+    }
+
+    private void withdrawAndCheck(String itemName) {
+        for (int attempt = 0; attempt < 5 && !Rs2Inventory.contains(itemName); attempt++) {
+            if (attempt > 0) {
+                Microbot.log(itemName + " was not withdrawn, retrying... (Attempt " + (attempt + 1) + ")");
+            }
+            Rs2Bank.withdrawAll(itemName);
+            sleep(1200, 1800);
+        }
+
+        if (!Rs2Inventory.contains(itemName)) {
+            Microbot.log("Failed to withdraw " + itemName + " after multiple attempts!");
+        }
     }
 
     private boolean isInCorrectWorld() {
@@ -380,7 +528,23 @@ public class StewScript extends Script {
     }
 
     private void handleShopLogic() {
-        Rs2Keyboard.keyPress(KeyEvent.VK_ESCAPE);
+        if (Rs2Tab.getCurrentTab() != InterfaceTab.INVENTORY) {
+            Rs2Keyboard.keyPress(KeyEvent.VK_ESCAPE);
+            sleep(2000);
+            Rs2Keyboard.keyPress(KeyEvent.VK_ESCAPE);}
+        if (!Rs2Inventory.contains(BURNT_STEW)) {
+            Rs2Bank.walkToBank1();
+            sleep(15000);
+            Rs2Bank.openBank1();
+            sleep(15000);
+            Rs2Bank.depositAll();
+            sleep(5000);
+            Rs2Bank.setWithdrawAsNote();
+            sleep(5000);
+            withdrawAndCheck("Burnt stew");
+            sleep(5000);
+            return;
+        }
         Rs2Tab.switchToInventoryTab();
         Microbot.log("pressed escape to simulate default tab switch to inventory");
         // Opening the shop
@@ -443,8 +607,16 @@ public class StewScript extends Script {
         }
     }
     private void switchToFixed() {
+        WorldPoint playerPoint = Rs2Player.getWorldLocation();
+        sleep(5000);
+        walkFastCanvas(playerPoint);
+        sleep(2400);
+        walkFastCanvas(playerPoint);
+        Microbot.log("just finished double tapping ground to help get out of dialogues");
+        sleep(2400);
         Rs2Tab.switchToSettingsTab();
-
+        sleep(1200);
+        System.out.println("yeet");
         // Ensure "Display" widget is clicked first
         Rs2Reflection.invokeMenu(
                 -1,
@@ -456,35 +628,44 @@ public class StewScript extends Script {
                 "",
                 0, 0
         );
-        sleep(800); // Short delay to allow display menu to open
+        sleep(5000); // Short delay to allow display menu to open
         // Click "Resizable - Modern layout"
-        Rs2Reflection.invokeMenu(
-                -1,                  // param0 (usually -1 for top-level buttons)
-                7602203,             // param1 (widget ID)
-                MenuAction.CC_OP.getId(), // opcode for interface actions
-                1,                   // identifier (button index)
-                -1,                  // itemId
-                "Resizable - Modern layout", // option
-                "",                  // target text
-                0, 0                 // x, y (mouse pos, often ignored)
-        );
+        var widget = Rs2Widget.findWidget("Resizable - Modern layout");
+        System.out.println("Skeet");
 
-        // Wait for menu to open
-        sleep(1500);
+        if (widget != null) {
+            System.out.println("Got widget");
 
-        // Click "Select" on "Fixed - Classic layout"
-        Rs2Reflection.invokeMenu(
-                1,
-                7602217,
-                MenuAction.CC_OP.getId(),
-                1,
-                -1,
-                "Select",
-                "",
-                0, 0
-        );
 
-        sleep(1500);
+            try {
+                System.out.println("Bounds: " + widget.getBounds());
+            } catch (Exception e) {
+                System.out.println("Exception on getBounds: " + e.getMessage());
+            }
+
+            try {
+                var canvas = widget.getCanvasLocation();
+                System.out.println("Canvas Location: " + canvas);
+            } catch (Exception e) {
+                System.out.println("Exception on getCanvasLocation: " + e.getMessage());
+            }
+        }
+
+        try {
+            var canvas = widget.getCanvasLocation();
+            System.out.println("Canvas Location: " + canvas);
+            Microbot.getMouse().click(canvas);
+            System.out.println("Clicked widget canvas location");
+        } catch (Exception e) {
+            System.out.println("Exception on getCanvasLocation: " + e.getMessage());
+        }
+        sleep(5000);
+        var widget2 = Rs2Widget.findWidget("Fixed - Classic layout");
+        if (widget2 != null) {
+            Microbot.getMouse().click(widget2.getCanvasLocation());
+        }
+
+        sleep(5000);
         // Check and enable Accept Aid if it's OFF
         int acceptAidStatus = Microbot.getClient().getVarpValue(VarPlayerID.OPTION_AID);
         if (acceptAidStatus == 0) {
@@ -502,7 +683,7 @@ public class StewScript extends Script {
         } else {
             Microbot.log("Accept Aid already enabled");
         }
-        sleep(1500);
+        sleep(5000);
         delayTrade(true);
         sleep(1200);
     }
@@ -556,12 +737,15 @@ public class StewScript extends Script {
             boolean isSettingsInterfaceVisible = Rs2Widget.isWidgetVisible(SETTINGS_INTERFACE);
             if (!isSettingsInterfaceVisible) {
                 Rs2Widget.clickWidget(ALL_SETTINGS_BUTTON);
-                return false;
             }
 
+            Microbot.log("before hitting searchbar");
+            sleep(3200);
             Rs2Widget.clickWidget(SETTINGS_SEARCHBAR);
+            sleep(3200);
+            Microbot.log("typing trade");
             Rs2Keyboard.typeString("trade");
-            sleep(1200);
+            sleep(3200);
             Rs2Widget.clickWidget("Accept trade delay");
             sleep(1200);
             if (closeInterface) {
@@ -615,6 +799,30 @@ public class StewScript extends Script {
             return null;
         });
     }
+
+    public Rs2PlayerModel getNextHighRankMember() {
+        ClanChannel clanChannel = Microbot.getClient().getClanChannel();
+        if (clanChannel == null) return null;
+
+        List<ClanChannelMember> members = clanChannel.getMembers();
+
+        // Collect all ADMINISTRATOR-ranked online players
+        List<Rs2PlayerModel> adminPlayers = Rs2Player.getPlayers(p -> {
+            String name = p.getPlayer().getName();
+            return members.stream().anyMatch(m ->
+                    m.getName().equalsIgnoreCase(name) &&
+                            m.getRank().getRank() == ClanRank.ADMINISTRATOR.getRank());
+        }, true).collect(Collectors.toList());
+
+        if (adminPlayers.size() < 2) {
+            return null; // No 2nd+ admin to return
+        }
+
+        // Pick randomly from index 1 to end (i.e. skip the first)
+        int index = Rs2Random.between(1, adminPlayers.size() - 1);
+        return adminPlayers.get(index);
+    }
+
 
     public void addBotToInviteList(String botName) {
         if (botName == null || botName.trim().isEmpty()) {

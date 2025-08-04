@@ -29,40 +29,6 @@ import com.google.common.base.MoreObjects;
 import com.google.common.base.Strings;
 import com.google.common.collect.ComparisonChain;
 import com.google.gson.Gson;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Point;
-import java.awt.Rectangle;
-import java.io.File;
-import java.io.IOException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Proxy;
-import java.lang.reflect.Type;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.WeakHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import javax.inject.Inject;
-import javax.inject.Named;
-import javax.inject.Singleton;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
@@ -77,19 +43,33 @@ import net.runelite.client.account.AccountSession;
 import net.runelite.client.account.SessionManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
-import net.runelite.client.events.ClientShutdown;
-import net.runelite.client.events.ConfigChanged;
-import net.runelite.client.events.ConfigSync;
-import net.runelite.client.events.ProfileChanged;
-import net.runelite.client.events.RuneScapeProfileChanged;
-import net.runelite.client.events.SessionClose;
-import net.runelite.client.events.SessionOpen;
+import net.runelite.client.events.*;
+import net.runelite.client.plugins.microbot.Microbot;
+import net.runelite.client.plugins.microbot.util.security.Login;
 import net.runelite.client.util.ColorUtil;
 import net.runelite.client.util.RunnableExceptionLogger;
 import net.runelite.http.api.config.ConfigPatch;
 import net.runelite.http.api.config.ConfigPatchResult;
 import net.runelite.http.api.config.Configuration;
 import net.runelite.http.api.config.Profile;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import javax.inject.Inject;
+import javax.inject.Named;
+import javax.inject.Singleton;
+import java.awt.*;
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.*;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Singleton
 @Slf4j
@@ -109,7 +89,8 @@ public class ConfigManager
 	private static final int KEY_SPLITTER_KEY = 2;
 
 	@Nullable
-	private final String configProfileName;
+	@Getter
+	private static String configProfileName;
 	private final ScheduledExecutorService executor;
 	private final EventBus eventBus;
 	private final Client client;
@@ -145,7 +126,7 @@ public class ConfigManager
 		SessionManager sessionManager
 	)
 	{
-		this.configProfileName = profile;
+		configProfileName = profile;
 		this.executor = scheduledExecutorService;
 		this.eventBus = eventBus;
 		this.client = client;
@@ -159,6 +140,8 @@ public class ConfigManager
 
 	public void switchProfile(ConfigProfile newProfile)
 	{
+		Login.activeProfile = newProfile;
+
 		if (newProfile.getId() == profile.getId())
 		{
 			log.warn("switching to already-active profile!");
@@ -295,6 +278,80 @@ public class ConfigManager
 			}
 
 			lock.dirty();
+		}
+	}
+
+	public void setPassword(ConfigProfile profile, String password) {
+
+		// flush pending config changes first in the event the profile being
+		// synced is the active profile.
+		sendConfig();
+
+		try (ProfileManager.Lock lock = profileManager.lock())
+		{
+			profile = lock.findProfile(profile.getId());
+			if (profile == null || profile.getPassword() == password)
+			{
+				return;
+			}
+
+			profile.setPassword(password);
+			lock.dirty();
+		}
+	}
+
+	public void setBankPin(ConfigProfile profile, String bankPin) {
+
+		// flush pending config changes first in the event the profile being
+		// synced is the active profile.
+		sendConfig();
+
+		try (ProfileManager.Lock lock = profileManager.lock())
+		{
+			profile = lock.findProfile(profile.getId());
+			if (profile == null || profile.getBankPin() == bankPin)
+			{
+				return;
+			}
+
+			profile.setBankPin(bankPin);
+			lock.dirty();
+		}
+	}
+
+	public void setMember(ConfigProfile profile, boolean isMember) {
+
+		// flush pending config changes first in the event the profile being
+		// synced is the active profile.
+		sendConfig();
+
+		try (ProfileManager.Lock lock = profileManager.lock()) {
+			profile = lock.findProfile(profile.getId());
+			if (profile == null || profile.isMember() == isMember) {
+				return;
+			}
+
+			profile.setMember(isMember);
+			lock.dirty();
+		}
+	}
+
+	public void setDiscordWebhookUrl(ConfigProfile profile, String discordWebhookUrl) {
+		// Flush pending config changes first in case the profile being
+		// synced is the active profile.
+		sendConfig();
+
+		try (ProfileManager.Lock lock = profileManager.lock()) {
+			profile = lock.findProfile(profile.getId());
+			if (profile == null) {
+				return;
+			}
+
+			// Update the discordWebhookUrl only if it's changed
+			if (!Objects.equals(profile.getDiscordWebhookUrl(), discordWebhookUrl)) {
+				profile.setDiscordWebhookUrl(discordWebhookUrl);
+				lock.dirty();
+			}
 		}
 	}
 
@@ -1070,7 +1127,9 @@ public class ConfigManager
 				.result())
 			.collect(Collectors.toList());
 
-		return new ConfigDescriptor(group, sections, items);
+		ConfigInformation information = inter.getAnnotation(ConfigInformation.class);
+
+		return new ConfigDescriptor(group, sections, items, information);
 	}
 
 	/**
@@ -1258,7 +1317,7 @@ public class ConfigManager
 					// Guice holds references to all jitted types.
 					// To allow class unloading, use a temporary child injector
 					// and use it to get the instance, and cache it a weak map.
-					serializer = RuneLite.getInjector()
+					serializer = Microbot.getInjector()
 						.createChildInjector()
 						.getInstance(serializerClass);
 					serializers.put(type, serializer);
@@ -1330,7 +1389,7 @@ public class ConfigManager
 				Serializer serializer = serializers.get(serializerClass);
 				if (serializer == null)
 				{
-					serializer = RuneLite.getInjector()
+					serializer = Microbot.getInjector()
 						.createChildInjector()
 						.getInstance(serializerClass);
 					serializers.put(serializerClass, serializer);

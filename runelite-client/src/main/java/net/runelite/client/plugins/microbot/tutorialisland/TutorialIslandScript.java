@@ -6,9 +6,9 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.plugins.microbot.Microbot;
 import net.runelite.client.plugins.microbot.Script;
+import net.runelite.client.plugins.microbot.globval.enums.InterfaceTab;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2AntibanSettings;
-import net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity;
 import net.runelite.client.plugins.microbot.util.bank.Rs2Bank;
 import net.runelite.client.plugins.microbot.util.camera.Rs2Camera;
 import net.runelite.client.plugins.microbot.util.dialogues.Rs2Dialogue;
@@ -23,6 +23,7 @@ import net.runelite.client.plugins.microbot.util.npc.Rs2Npc;
 import net.runelite.client.plugins.microbot.util.npc.Rs2NpcModel;
 import net.runelite.client.plugins.microbot.util.player.NameGenerator;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
+import net.runelite.client.plugins.microbot.util.reflection.Rs2Reflection;
 import net.runelite.client.plugins.microbot.util.settings.Rs2SpellBookSettings;
 import net.runelite.client.plugins.microbot.util.tabs.Rs2Tab;
 import net.runelite.client.plugins.microbot.util.tile.Rs2Tile;
@@ -37,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 import static net.runelite.client.plugins.microbot.util.dialogues.Rs2Dialogue.*;
@@ -55,6 +57,8 @@ public class TutorialIslandScript extends Script {
     private boolean toggledMusic = false;
     private int randomizeCounter = 0;
     private int randomizeLimit = Rs2Random.between(10, 20); // Random once
+    private boolean firstRun = true;
+    private static int rangedAttackCounter = 0;
 
     @Inject
     public TutorialIslandScript(TutorialislandPlugin plugin) {
@@ -65,14 +69,6 @@ public class TutorialIslandScript extends Script {
         Microbot.enableAutoRunOn = true;
         Rs2Antiban.resetAntibanSettings();
         Rs2AntibanSettings.naturalMouse = true;
-        Rs2AntibanSettings.moveMouseRandomly = true;
-        Rs2AntibanSettings.moveMouseOffScreen = true;
-        Rs2AntibanSettings.simulateMistakes = true;
-        Rs2Antiban.setActivityIntensity(ActivityIntensity.VERY_LOW);
-        Rs2AntibanSettings.takeMicroBreaks = true;
-        Rs2AntibanSettings.microBreakDurationLow = 1;
-        Rs2AntibanSettings.microBreakDurationHigh = 2;
-        Rs2AntibanSettings.microBreakChance = 0.25;
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {
             try {
                 if (!Microbot.isLoggedIn()) return;
@@ -135,39 +131,39 @@ public class TutorialIslandScript extends Script {
                         break;
                     case CHARACTER:
                         RandomizeCharacter();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case GETTING_STARTED:
                         GettingStarted();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case SURVIVAL_GUIDE:
                         SurvivalGuide();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case COOKING_GUIDE:
                         CookingGuide();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case QUEST_GUIDE:
                         QuestGuide();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case MINING_GUIDE:
                         MiningGuide();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case COMBAT_GUIDE:
                         CombatGuide();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case BANKER_GUIDE:
                         BankerGuide();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case PRAYER_GUIDE:
                         PrayerGuide();
-                        Rs2Antiban.takeMicroBreakByChance();
+                        //Rs2Antiban.takeMicroBreakByChance();
                         break;
                     case MAGE_GUIDE:
                         MageGuide();
@@ -186,7 +182,7 @@ public class TutorialIslandScript extends Script {
     @Override
     public void shutdown() {
         super.shutdown();
-        Rs2Antiban.resetAntibanSettings();
+        //Rs2Antiban.resetAntibanSettings();
     }
 
     private boolean isNameCreationVisible() {
@@ -263,34 +259,110 @@ public class TutorialIslandScript extends Script {
             System.out.println("we're below 8");
 
             if (!toggledSettings) {
-                boolean clicked = Rs2Widget.clickWidget("All settings", true);
-                System.out.println("[TutorialIsland] Attempted to click 'All settings' button by text: " + clicked);
-                toggledSettings = clicked;
-                Rs2Random.waitEx(3600, 300);
-                return;
+                if (firstRun) {Microbot.log("about to press settings widget");
+                    sleep(1200);
+                    Rs2Widget.clickWidget(10747945); //the settings widget?
+                    Microbot.log("just pressed settings widget");
+                    sleep(1200);
+                    System.out.println("yeet");
+                    // Ensure "Display" widget is clicked first
+                    Rs2Reflection.invokeMenu(
+                            -1,
+                            7602244,
+                            MenuAction.CC_OP.getId(),
+                            1,
+                            -1,
+                            "Display",
+                            "",
+                            0, 0
+                    );
+                    sleep(5000); // Short delay to allow display menu to open
+                    // Click "Resizable - Modern layout"
+                    var widget = Rs2Widget.findWidget("Resizable - Modern layout");
+                    System.out.println("Skeet");
+
+                    if (widget != null) {
+                        System.out.println("Got widget");
+
+
+                        try {
+                            System.out.println("Bounds: " + widget.getBounds());
+                        } catch (Exception e) {
+                            System.out.println("Exception on getBounds: " + e.getMessage());
+                        }
+
+                        try {
+                            var canvas = widget.getCanvasLocation();
+                            System.out.println("Canvas Location: " + canvas);
+                        } catch (Exception e) {
+                            System.out.println("Exception on getCanvasLocation: " + e.getMessage());
+                        }
+                    }
+
+                    try {
+                        var canvas = widget.getCanvasLocation();
+                        System.out.println("Canvas Location: " + canvas);
+                        Microbot.getMouse().click(canvas);
+                        System.out.println("Clicked widget canvas location");
+                    } catch (Exception e) {
+                        System.out.println("Exception on getCanvasLocation: " + e.getMessage());
+                    }
+                    sleep(5000);
+                    var widget2 = Rs2Widget.findWidget("Fixed - Classic layout");
+                    if (widget2 != null) {
+                        Microbot.getMouse().click(widget2.getCanvasLocation());
+                    }
+
+                    System.out.println("leet");
+                    if (Rs2Tab.getCurrentTab() != InterfaceTab.SETTINGS) {Rs2Tab.switchToSettingsTab();}
+                    sleep(5000);
+                    Rs2Widget.clickWidget(10747945);
+                    boolean clicked = Rs2Widget.clickWidget("All settings", true);
+                    System.out.println("[TutorialIsland] Attempted to click 'All settings' button by text: " + clicked);
+                    toggledSettings = clicked;
+                    Rs2Random.waitEx(3600, 300);
+                    Microbot.log("before hitting searchbar");
+                    sleep(3200);
+                    Rs2Widget.clickWidget(SETTINGS_SEARCHBAR);
+                    sleep(3200);
+                    Microbot.log("typing trade");
+                    Rs2Keyboard.typeString("trade");
+                    sleep(3200);
+                    Rs2Widget.clickWidget("Accept trade delay");
+                    sleep(1200);
+                    Rs2Random.waitEx(3600, 300);
+                    for (int i = 0; i < 10; i++) {
+                        Rs2Keyboard.keyPress(KeyEvent.VK_BACK_SPACE);
+                        sleep(50, 250); // Optional: small delay to mimic human input
+                    }
+                    sleep(1200);
+                    hideRoofs(false);
+                    sleep(1200);
+                    for (int i = 0; i < 10; i++) {
+                        Rs2Keyboard.keyPress(KeyEvent.VK_BACK_SPACE);
+                        sleep(50, 250); // Optional: small delay to mimic human input
+                    }
+                    sleep(1200);
+                    disableLevelUpNotifications(true);
+                    sleep(1200);
+                    for (int i = 0; i < 10; i++) {
+                        Rs2Keyboard.keyPress(KeyEvent.VK_BACK_SPACE);
+                        sleep(50, 250); // Optional: small delay to mimic human input
+                    }
+
+                    sleep(1200);
+                    firstRun = false;
+                    return;
+                }
+
             }
 
             if (plugin.isToggleMusic() && !toggledMusic) {
                 turnOffMusic();
+                Rs2Random.waitEx(3600, 300);
+                Rs2Widget.clickWidget(SETTINGS_SEARCHBAR);
+                sleep(1200);
                 toggledMusic = true;
-                Rs2Random.waitEx(1200, 300);
-                return;
-            }
-
-            if (plugin.isToggleRoofs() && !isHideRoofsEnabled()) {
-                hideRoofs(false);
-                Rs2Random.waitEx(1200, 300);
-                return;
-            }
-
-            if (plugin.isToggleShiftDrop() && !isDropShiftSettingEnabled()) {
-                enableDropShiftSetting(false);
-                Rs2Random.waitEx(1200, 300);
-                return;
-            }
-
-            if (plugin.isToggleLevelUp() && isLevelUpNotificationsEnabled()) {
-                disableLevelUpNotifications(true);
                 Rs2Random.waitEx(1200, 300);
                 return;
             }
@@ -386,6 +458,7 @@ public class TutorialIslandScript extends Script {
         } else if (Microbot.getVarbitPlayerValue(281) == 650) {
             Rs2SpellBookSettings.toggleIconResizing(false);
             Rs2NpcModel chicken = Rs2Npc.getNpcs("chicken").findFirst().orElse(null);
+            walkToArea();
             Rs2Magic.castOn(MagicAction.WIND_STRIKE, chicken);
         } else if (Microbot.getVarbitPlayerValue(281) == 670) {
             Rs2Dialogue.clickContinue();
@@ -413,6 +486,29 @@ public class TutorialIslandScript extends Script {
                 }
             }
         }
+    }
+
+    List<WorldPoint> targetTiles = Arrays.asList(
+            new WorldPoint(3138, 3091, 0),
+            new WorldPoint(3139, 3091, 0),
+            new WorldPoint(3140, 3091, 0)
+    );
+
+    public void walkToArea() {
+        while (Microbot.isLoggedIn() && targetTiles.stream().noneMatch(tile -> tile.equals(Rs2Player.getWorldLocation()))) {
+            // Pick a random tile from the list
+            int index = ThreadLocalRandom.current().nextInt(targetTiles.size());
+            WorldPoint destination = targetTiles.get(index);
+
+            Rs2Walker.walkFastCanvas(destination);
+
+            sleep(5000);
+
+            if (targetTiles.stream().anyMatch(tile -> tile.equals(Rs2Player.getWorldLocation()))) {
+                break;
+            }
+        }
+
     }
 
     public void PrayerGuide() {
@@ -559,17 +655,29 @@ public class TutorialIslandScript extends Script {
             Rs2GameObject.interact("Ladder", "Climb-up");
             sleepUntil(() -> Microbot.getVarbitPlayerValue(281) != 500);
         } else if (Microbot.getVarbitPlayerValue(281) == 480 || Microbot.getVarbitPlayerValue(281) == 490) {
-            Actor rat = Rs2Player.getInteracting();
-            if (rat != null && rat.getName().equalsIgnoreCase("giant rat")) return;
             Rs2Inventory.wield("Shortbow");
-            Rs2Random.waitEx(1200, 300);
+            Rs2Random.waitEx(1900, 300);
             Rs2Inventory.wield("Bronze arrow");
-            Rs2Random.waitEx(1200, 300);
-            if (Rs2Random.between(1, 5) == 2) {
-                Rs2Walker.walkTo(new WorldPoint(3110, 9523, 0), 4);
-            }
+            Rs2Random.waitEx(1900, 300);
+            Rs2Walker.walkTo(new WorldPoint(3110, 9523, 0), 4);
             Rs2Player.waitForWalking();
-            Rs2Npc.attack("Giant rat");
+            Microbot.log("ABOUT TO ATTACK RAT IN RANGED");
+            Rs2Dialogue.clickContinue();
+            sleep(1200);
+            Rs2Dialogue.clickContinue();
+            sleep(1800);
+            walkToRandomAdjacentTile();
+            sleep(1800);
+            Rs2Npc.attack1("Giant rat");
+            if (Rs2Player.getInteracting() != null) {
+                sleepUntil(() -> Rs2Player.getInteracting() == null);
+            }
+            rangedAttackCounter++;
+            if (rangedAttackCounter >= 20) {
+                Microbot.log("Reached 20 ranged attack attempts. Logging out to reset npc list.");
+                Rs2Player.logout();
+                rangedAttackCounter = 0;
+            }
         } else if (Microbot.getVarbitPlayerValue(281) == 470) {
             Rs2Walker.walkTo(npc.getWorldLocation());
             Rs2Player.waitForWalking();
@@ -593,6 +701,25 @@ public class TutorialIslandScript extends Script {
                 Rs2Random.waitEx(600, 100);
                 Rs2Inventory.wield("Wooden shield");
             }
+        }
+    }
+
+    public void walkToRandomAdjacentTile() {
+        WorldPoint currentTile = Rs2Player.getWorldLocation();
+        List<WorldPoint> adjacentTiles = new ArrayList<>();
+
+        // Add 4 orthogonally adjacent tiles
+        adjacentTiles.add(new WorldPoint(currentTile.getX() + 1, currentTile.getY(), currentTile.getPlane()));
+        adjacentTiles.add(new WorldPoint(currentTile.getX() - 1, currentTile.getY(), currentTile.getPlane()));
+        adjacentTiles.add(new WorldPoint(currentTile.getX(), currentTile.getY() + 1, currentTile.getPlane()));
+        adjacentTiles.add(new WorldPoint(currentTile.getX(), currentTile.getY() - 1, currentTile.getPlane()));
+
+        // Shuffle to randomize
+        Collections.shuffle(adjacentTiles);
+
+        for (WorldPoint tile : adjacentTiles) {
+                Rs2Walker.walkFastCanvas(tile);
+                break;
         }
     }
 

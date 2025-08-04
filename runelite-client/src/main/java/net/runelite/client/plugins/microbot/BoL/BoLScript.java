@@ -23,7 +23,10 @@ public class BoLScript extends Script {
     private boolean waitingToRecheckHealth = false;
     @Inject
     private BoLConfig config;
-    public boolean run() {
+    @Inject
+    private BoLPlugin boLPlugin;
+
+    public boolean run(BoLConfig boLConfig) {
         Microbot.enableAutoRunOn = true;
 
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {

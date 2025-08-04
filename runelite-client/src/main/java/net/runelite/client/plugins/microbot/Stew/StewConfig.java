@@ -27,4 +27,14 @@ public interface StewConfig extends Config {
         return false;
     }
 
+    @ConfigItem(
+            keyName = "massClanTrade",
+            name = "Mass Clan Trade",
+            description = "Trade all clan members below Administrator rank in order"
+    )
+    default boolean massClanTrade() {
+        return false;
+    }
+
+
 }

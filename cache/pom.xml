@@ -112,7 +112,7 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<enableAssertions>true</enableAssertions>
-					<argLine>-Xmx2048m</argLine>
+					<argLine>-Xmx2048m -Dsurefire.noPPID=true</argLine>
 					<systemProperties>
 						<cache.tmpdir>${cache.tmpdir}</cache.tmpdir>
 					</systemProperties>

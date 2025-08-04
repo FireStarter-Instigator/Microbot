@@ -387,8 +387,7 @@ public class Rs2Player {
      * @return {@code true} if the player is interacting with another entity, {@code false} otherwise.
      */
     public static boolean isInteracting() {
-        return Microbot.getClientThread().runOnClientThreadOptional(() -> Microbot.getClient().getLocalPlayer().isInteracting())
-                .orElse(false);
+        return Optional.of(Microbot.getClient().getLocalPlayer().isInteracting()).orElse(false);
     }
 
     /**
@@ -615,8 +614,8 @@ public class Rs2Player {
     public static boolean eatAt(int percentage, boolean fastFood) {
         double threshold = getHealthPercentage();
         if (threshold <= percentage) {
-            if (fastFood && fastFoodPresent()) {
-                return useFastFood(); // hypothetical fast food consuming method
+            if (fastFood && !Rs2Inventory.getInventoryFastFood().isEmpty()) {
+                return useFastFood();
             }
             return useFood(); // default method
         }
@@ -632,23 +631,14 @@ public class Rs2Player {
      * @return {@code true} if a fast food item was consumed, {@code false} if none were found.
      */
     public static boolean useFastFood() {
-        List<Rs2ItemModel> foods = Rs2Inventory.getInventoryFood();
+        List<Rs2ItemModel> foods = Rs2Inventory.getInventoryFastFood();
         if (foods.isEmpty()) return false;
 
-        Optional<Rs2ItemModel> food = foods.stream()
-                .filter(rs2Item -> !rs2Item.isNoted())
-                .filter(rs2Item -> Rs2Food.getIds().contains(rs2Item.getId()))
-                .filter(rs2Item -> {
-                    for (Rs2Food f : Rs2Food.values()) {
-                        if (f.getId() == rs2Item.getId() && f.getTickdelay() == 1) return true;
-                    }
-                    return false;
-                })
-                .findFirst();
+		Optional<Rs2ItemModel> fastFood = foods.stream().findFirst();
 
-        return food.filter(rs2ItemModel -> Rs2Inventory.interact(rs2ItemModel, "eat")).isPresent();
-
-    }
+		fastFood.ifPresent(rs2ItemModel -> Rs2Inventory.interact(rs2ItemModel, "eat"));
+		return true;
+	}
 
     /**
      * Finds and consumes the best available food item from the player's inventory.
@@ -728,8 +718,7 @@ public class Rs2Player {
      * @return A stream of Rs2PlayerModel objects representing nearby players.
      */
     public static Stream<Rs2PlayerModel> getPlayers(Predicate<Rs2PlayerModel> predicate, boolean includeLocalPlayer) {
-        List<Rs2PlayerModel> players = Microbot.getClientThread().runOnClientThreadOptional(() ->
-                Microbot.getClient().getTopLevelWorldView().players()
+        List<Rs2PlayerModel> players = Optional.of(Microbot.getClient().getTopLevelWorldView().players()
                         .stream()
                         .filter(Objects::nonNull)
                         .map(Rs2PlayerModel::new)
@@ -1020,20 +1009,12 @@ public class Rs2Player {
         });
     }
     /**
-     * Get the local player as an {@link Rs2PlayerModel} with fresh data.
+     * Get the local player as an {@link Rs2PlayerModel}.
      *
      * @return The local player wrapped in an {@link Rs2PlayerModel}.
      */
     public static Rs2PlayerModel getLocalPlayer() {
-        return Microbot.getClientThread().runOnClientThreadOptional(() -> {
-            // Force a fresh retrieval by accessing the client state directly
-            Player localPlayer = Microbot.getClient().getLocalPlayer();
-            if (localPlayer != null) {
-                // Create a new model instance to ensure fresh data
-                return new Rs2PlayerModel(localPlayer);
-            }
-            return null;
-        }).orElse(null);
+        return getPlayers(player -> player.getId() == Microbot.getClient().getLocalPlayer().getId(), true).findFirst().orElse(null);
     }
 
     /**
@@ -1271,15 +1252,27 @@ public class Rs2Player {
      * @return {@code true} if a potion was successfully consumed, {@code false} otherwise.
      */
     public static boolean drinkCombatPotionAt(Skill skill, boolean superCombat) {
-        // If the current boosted level is already 5 or more above the real level, don't drink
-        if (Microbot.getClient().getBoostedSkillLevel(skill)
-                - Microbot.getClient().getRealSkillLevel(skill) > 5) {
+        int real = Microbot.getClient().getRealSkillLevel(skill);
+        int boosted = Microbot.getClient().getBoostedSkillLevel(skill);
+
+        // max boost per wiki: RealLevel * (15/100) + 5
+        double maxBoost = real * 0.15 + 5;
+
+        // threshold is 20% of that max
+        double threshold = maxBoost * 0.20;
+
+        if ((boosted - real) > threshold) {
             return false;
         }
 
         // If superCombat is specified and the skill is Attack, Strength, or Defence, try super combat potions first
         if (superCombat && (skill == Skill.ATTACK || skill == Skill.STRENGTH || skill == Skill.DEFENCE)) {
-            if (usePotion(Rs2Potion.getCombatPotionsVariants().toArray(new String[0]))) {
+            // for Defence, exclude the basic "combat potion"
+            List<String> combatVariants = new ArrayList<>(Rs2Potion.getCombatPotionsVariants());
+            if (skill == Skill.DEFENCE) {
+                combatVariants.remove("combat potion");
+            }
+            if (usePotion(combatVariants.toArray(new String[0]))) {
                 return true;
             }
         }
@@ -1454,8 +1447,7 @@ public class Rs2Player {
      */
     public static boolean isStandingOnGameObject() {
         WorldPoint playerPoint = getWorldLocation();
-        return Rs2GameObject.getGameObject(playerPoint) != null
-                && isStandingOnGroundItem();
+        return Rs2GameObject.getGameObject(o -> Objects.equals(playerPoint, o.getWorldLocation())) != null || isStandingOnGroundItem();
     }
 
     /**

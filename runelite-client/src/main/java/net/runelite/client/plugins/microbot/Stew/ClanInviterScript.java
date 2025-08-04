@@ -30,6 +30,8 @@ public class ClanInviterScript extends Script {
 
     private static final String INVITE_LIST_FILE = System.getProperty("user.home") + File.separator + ".runelite" + File.separator + "invite_list.json";    private final Gson gson = new Gson();
     private Set<String> inviteList;
+    public boolean AlreadyInClanMessage = false;
+    private final Set<String> blacklistedPlayers = new HashSet<>();
 
     public boolean run(StewConfig config) {
         Microbot.enableAutoRunOn = false;
@@ -47,6 +49,7 @@ public class ClanInviterScript extends Script {
                     Microbot.log("Found player to invite: " + targetPlayer.getName());
 
                     inviteToClan(targetForInvite);
+
                 } else {
                     Microbot.log("No eligible players found for clan invite");
                 }
@@ -92,6 +95,8 @@ public class ClanInviterScript extends Script {
                 Rs2PlayerModel nearest = Rs2Player.getPlayers(p -> {
                     String name = p.getPlayer().getName();
 
+                    boolean isNotBlacklisted = !blacklistedPlayers.contains(name.toLowerCase());
+
                     // Must be on invite list
                     boolean isOnInviteList = inviteList.contains(name.toLowerCase());
 
@@ -102,7 +107,7 @@ public class ClanInviterScript extends Script {
                     boolean isNotInClan = cc == null ||
                             cc.getMembers().stream().noneMatch(m -> m.getName().equalsIgnoreCase(name));
 
-                    return isOnInviteList && isNotMe && isNotInClan;
+                    return isOnInviteList && isNotMe && isNotInClan & isNotBlacklisted;
                 }, true).findFirst().orElse(null);
 
                 result.set(nearest);
@@ -159,7 +164,14 @@ public class ClanInviterScript extends Script {
             // Invoke the "Recruit" action
             Microbot.doInvoke(recruitMenuEntry, playerModel.getCanvasTilePoly().getBounds());
             System.out.println("Invoked 'Recruit' on player: " + playerName);
-
+            sleepUntil(() -> !Rs2Player.isMoving());
+            sleep(600);
+            if (AlreadyInClanMessage) {
+                AlreadyInClanMessage = false;
+                blacklistedPlayers.add(playerName.toLowerCase());
+                Microbot.log("Blacklisted player: " + playerName + " for being already in clan");
+            return;
+            }
             // Attempt to invite to clan with retry logic
             inviteToClanWithRetry(playerName);
         } else {
