@@ -4,11 +4,12 @@ import com.google.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Skill;
+import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.microbot.Microbot;
+import net.runelite.client.plugins.microbot.MossKiller.Enums.MossKillerState;
 import net.runelite.client.plugins.microbot.Script;
 import net.runelite.client.plugins.microbot.accountselector.AutoLoginPlugin;
-import net.runelite.client.plugins.microbot.MossKiller.Enums.MossKillerState;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerPlugin;
 import net.runelite.client.plugins.microbot.breakhandler.BreakHandlerScript;
 import net.runelite.client.plugins.microbot.util.antiban.Rs2Antiban;
@@ -30,6 +31,8 @@ import net.runelite.client.plugins.microbot.util.npc.Rs2Npc;
 import net.runelite.client.plugins.microbot.util.npc.Rs2NpcModel;
 import net.runelite.client.plugins.microbot.util.player.Rs2Player;
 import net.runelite.client.plugins.microbot.util.player.Rs2PlayerModel;
+import net.runelite.client.plugins.microbot.util.prayer.Rs2Prayer;
+import net.runelite.client.plugins.microbot.util.prayer.Rs2PrayerEnum;
 import net.runelite.client.plugins.microbot.util.security.Login;
 import net.runelite.client.plugins.microbot.util.walker.Rs2Walker;
 import net.runelite.client.plugins.skillcalculator.skills.MagicAction;
@@ -43,6 +46,7 @@ import java.util.stream.Collectors;
 
 import static net.runelite.api.ItemID.*;
 import static net.runelite.api.Skill.MAGIC;
+import static net.runelite.api.Skill.PRAYER;
 import static net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity.HIGH;
 import static net.runelite.client.plugins.microbot.util.antiban.enums.ActivityIntensity.LOW;
 import static net.runelite.client.plugins.microbot.util.player.Rs2Player.eatAt;
@@ -129,6 +133,12 @@ public class MossKillerScript extends Script {
     public MossKillerState state = MossKillerState.BANK;
 
 
+    private boolean attemptingEscape = false;
+    private int escapeRetryCount = 0;
+    private static final int MAX_ESCAPE_ATTEMPTS = 5;
+
+
+
     public boolean run(MossKillerConfig config) {
         MossKillerScript.config = config;
         Microbot.enableAutoRunOn = false;
@@ -148,6 +158,7 @@ public class MossKillerScript extends Script {
         Rs2AntibanSettings.moveMouseRandomly = true;
         Rs2AntibanSettings.moveMouseRandomlyChance = 0.04;
         Rs2Antiban.setActivityIntensity(LOW);
+
         mainScheduledFuture = scheduledExecutorService.scheduleWithFixedDelay(() -> {
             try {
                 if (!Microbot.isLoggedIn()) return;
@@ -548,7 +559,7 @@ public class MossKillerScript extends Script {
             return;
         }
 
-        if(!Rs2Inventory.contains(BRONZE_AXE)){
+        if(!Rs2Inventory.contains(BRONZE_AXE) && !Rs2Equipment.isWearing(BRONZE_AXE)){
             getBronzeAxeFromInstance();
             return;
         }
@@ -567,39 +578,34 @@ public class MossKillerScript extends Script {
         for (Rs2NpcModel npc : monsters) {
             if ("Growthling".equals(npc.getName()) || npc.getId() == 8194) {
 
-                double health = Rs2Npc.getHealth(npc);
-
-                if (health <= 10.0) {
-                    if (Rs2Inventory.use(BRONZE_AXE)) {
-                        sleep(750, 1000);
-                        Rs2Npc.interact(npc, "Use");
-                        sleep(450, 650);
-                    }
-                }
-
                 // Get the player's current target (who they are interacting with)
                 Rs2NpcModel interactingNpc = (Rs2NpcModel) Rs2Player.getInteracting();
 
                 // If we're already interacting with a Growthling, skip attacking
-                if (interactingNpc != null && interactingNpc.getId() == 8194) {
+                if (interactingNpc != null && interactingNpc.getId() == 8194 && !Rs2Inventory.wield(BRONZE_AXE)) {
                     continue;
                 }
 
                 // If we haven't attacked a Growthling yet, attack it and set the flag
                 if (!growthlingAttacked) {
+                    if (Rs2Inventory.wield(BRONZE_AXE)){
                     if (Rs2Npc.interact(npc.getId(), "Attack")) {
                         Microbot.log("Attacking Growthling!");
                         growthlingAttacked = true;
                         sleep(250, 1000);
-                    }
+                    }}
                 } else {
+                    stayOutOfMeleeRangeFromBryophytaInstancedSafe();
+                    if (config.magicBoss()) if (!Rs2Prayer.isOutOfPrayer() && !Rs2Prayer.isPrayerActive(Rs2PrayerEnum.PROTECT_MAGIC) && Rs2Player.getRealSkillLevel(PRAYER) > 36) Rs2Prayer.toggle(Rs2PrayerEnum.PROTECT_MAGIC, true);
                     Rs2Npc.attack(npc.getId());
                 }
             }
         }
 
         if (Rs2Npc.getNpc("Bryophyta") == null) {
+            if (Rs2Prayer.isPrayerActive(Rs2PrayerEnum.PROTECT_MAGIC)) Rs2Prayer.toggle(Rs2PrayerEnum.PROTECT_MAGIC, false);
             Microbot.log("Boss is dead, let's loot.");
+            Rs2GameObject.interact(56378, "Open");
             Microbot.log("Sleeping for 2-5 seconds for loot to appear");
             sleep(2000, 5000);
 
@@ -607,19 +613,182 @@ public class MossKillerScript extends Script {
             lootBoss();
             sleep(2000, 5000);
 
-            Microbot.log("Moving to TELEPORT state");
-            state = MossKillerState.TELEPORT;
+            //Microbot.log("Moving to TELEPORT state");
+            //state = MossKillerState.TELEPORT;
         } else if(!growthlingAttacked){
             Microbot.log("Bryophyta is still alive, attacking");
+            if (config.magicBoss()) {
+                boolean growthlingNearby = Rs2Npc.getNpcs("Growthling").findAny().isPresent();
+
+                if (growthlingNearby) {
+                    Microbot.log("🌱 Growthling detected — not switching to staff");
+                    Rs2Npc.attack1("Growthling");
+                } else Rs2Inventory.wield(STAFF_OF_FIRE);}
+            boolean growthlingNearby = Rs2Npc.getNpcs("Growthling").findAny().isPresent();
+            if (!growthlingNearby) stayOutOfMeleeRangeFromBryophytaInstancedSafe();
+            if (config.magicBoss()) if (!Rs2Prayer.isOutOfPrayer() && !Rs2Prayer.isPrayerActive(Rs2PrayerEnum.PROTECT_MAGIC) && Rs2Player.getRealSkillLevel(PRAYER) > 36) Rs2Prayer.toggle(Rs2PrayerEnum.PROTECT_MAGIC, true);
+            ///  it will only attack with the bronze axe if you don't add your specific weapon
+        ///  could add in dropdown menu in config, rune scimi, bow, staff of fire
             var interactingNpc = (Rs2NpcModel) Rs2Player.getInteracting();
-            if (interactingNpc == null) Rs2Npc.attack("Bryophyta");
+            if (interactingNpc == null || !growthlingNearby) Rs2Npc.attack("Bryophyta");
         }
+    }
+
+    public void stayOutOfMeleeRangeFromBryophytaInstancedSafe() {
+        var bryophyta = Rs2Npc.getNpcs("Bryophyta").findFirst().orElse(null);
+        if (bryophyta == null) {
+            attemptingEscape = false;
+            escapeRetryCount = 0;
+            return;
+        }
+
+        LocalPoint bryoLocal = bryophyta.getLocalLocation();
+        LocalPoint playerLocal = Microbot.getClient().getLocalPlayer().getLocalLocation();
+
+        if (bryoLocal == null || playerLocal == null) {
+            attemptingEscape = false;
+            escapeRetryCount = 0;
+            return;
+        }
+
+        int dx = Math.abs(bryoLocal.getSceneX() - playerLocal.getSceneX());
+        int dy = Math.abs(bryoLocal.getSceneY() - playerLocal.getSceneY());
+        int distance = Math.max(dx, dy);
+
+        if (distance > 2) {
+            if (attemptingEscape) {
+                Microbot.log("🟢 Successfully escaped Bryophyta's range.");
+            }
+            attemptingEscape = false;
+            escapeRetryCount = 0;
+            return;
+        }
+
+        if (attemptingEscape) {
+            escapeRetryCount++;
+            if (escapeRetryCount >= MAX_ESCAPE_ATTEMPTS) {
+                Microbot.log("❌ Still stuck after " + MAX_ESCAPE_ATTEMPTS + " tries. Taking hits.");
+                attemptingEscape = false;
+                escapeRetryCount = 0;
+            } else {
+                Microbot.log("⏳ Still trying to escape (attempt " + escapeRetryCount + ")...");
+            }
+            return; // Don't reattempt axe interaction
+        }
+
+        // First time attempting escape
+        Microbot.log("⚠️ Too close to Bryophyta, trying axe escape...");
+        boolean success = Rs2GameObject.interact(32536, "Take-axe");
+
+        if (success) {
+            attemptingEscape = true;
+            escapeRetryCount = 1;
+            Microbot.log("✅ Axe interaction sent.");
+        } else {
+            Microbot.log("❌ Axe interaction failed.");
+        }
+    }
+
+
+    public void stayOutOfMeleeRangeFromBryophytaInstanced() {
+        var bryophyta = Rs2Npc.getNpcs("Bryophyta").findFirst().orElse(null);
+        if (bryophyta == null) {
+            Microbot.log("❌ Bryophyta not found");
+            return;
+        }
+
+        LocalPoint bryoLocal = bryophyta.getLocalLocation();
+        LocalPoint playerLocal = Microbot.getClient().getLocalPlayer().getLocalLocation();
+
+        if (bryoLocal == null || playerLocal == null) {
+            Microbot.log("❌ Couldn't get local positions for player or Bryophyta");
+            return;
+        }
+
+        int dx = Math.abs(bryoLocal.getSceneX() - playerLocal.getSceneX());
+        int dy = Math.abs(bryoLocal.getSceneY() - playerLocal.getSceneY());
+        int distance = Math.max(dx, dy); // approximate tile distance in scene
+
+        Microbot.log("📍 Local distance to Bryophyta: " + distance + " tiles");
+
+        if (distance <= 2) {
+            Microbot.log("⚠️ Too close to Bryophyta, trying to move away...");
+
+            // Try finding a tile at least 3 tiles away in local space
+            for (int lx = -4; lx <= 4; lx++) {
+                for (int ly = -4; ly <= 4; ly++) {
+                    if (Math.abs(lx) + Math.abs(ly) < 3) continue; // must be at least 3 tiles away
+
+                    WorldPoint candidate = Microbot.getClient().getLocalPlayer()
+                            .getWorldLocation()
+                            .dx(lx)
+                            .dy(ly);
+
+                    if (Rs2Walker.canReach(candidate)) {
+                        Rs2Walker.walkFastCanvas(candidate);
+                        Microbot.log("✅ Moved to safe tile: " + candidate);
+                        return;
+                    }
+                }
+            }
+            Microbot.log("❌ Couldn't find a safe walkable tile away from Bryophyta");
+        } else {
+            Microbot.log("🟢 Already out of melee range.");
+        }
+    }
+
+
+    public void debugStayAwayFromBryophyta() {
+        var npcs = Rs2Npc.getNpcs().collect(Collectors.toList());
+
+        Microbot.log("Scanning NPCs...");
+        for (var npc : npcs) {
+            Microbot.log("NPC Found: " + npc.getName() + " | ID: " + npc.getId() + " | Location: " + npc.getWorldLocation());
+        }
+
+        var bryophyta = npcs.stream()
+                .filter(n -> n.getName() != null && n.getName().toLowerCase().contains("bryophyta"))
+                .findFirst()
+                .orElse(null);
+
+        if (bryophyta == null) {
+            Microbot.log("❌ Could not find Bryophyta. NPC may be instanced or misnamed.");
+            return;
+        }
+
+        WorldPoint bryoLoc = bryophyta.getWorldLocation();
+        WorldPoint playerLoc = Rs2Player.getWorldLocation();
+
+        Microbot.log("✅ Bryophyta Location: " + bryoLoc);
+        Microbot.log("🧍 Player Location: " + playerLoc);
+        Microbot.log("📏 Distance: " + playerLoc.distanceTo(bryoLoc));
+
+        if (playerLoc.distanceTo(bryoLoc) <= 2) {
+            Microbot.log("🚨 Within melee range. Searching for safe tile...");
+
+            for (int dx = -5; dx <= 5; dx++) {
+                for (int dy = -5; dy <= 5; dy++) {
+                    WorldPoint candidate = new WorldPoint(playerLoc.getX() + dx, playerLoc.getY() + dy, playerLoc.getPlane());
+                    if (candidate.distanceTo(bryoLoc) > 2 && Rs2Walker.canReach(candidate)) {
+                        Microbot.log("✅ Safe tile found: " + candidate);
+                        Rs2Walker.walkFastCanvas(candidate);
+                        return;
+                    }
+                }
+            }
+            Microbot.log("❌ No safe tiles found that are >2 tiles away.");
+        } else {
+            Microbot.log("🟢 Already out of melee range.");
+        }
+        if (config.magicBoss()) {if (!Rs2Inventory.wield(STAFF_OF_FIRE)) {
+            Microbot.log("wielding staff of fire was unsuccesful");
+        }}
     }
 
     public void lootBoss() {
         Microbot.log("Looting boss");
         LootingParameters bossLootParams = new LootingParameters(
-                10,
+                20,
                 1,
                 1,
                 0,
@@ -630,7 +799,34 @@ public class MossKillerScript extends Script {
         for (String lootItem: bryophytaDrops){
             Microbot.log("Attempting to loot " + lootItem);
             if(Rs2Inventory.isFull()){
-                Rs2Player.eatAt(0);
+                Rs2Inventory.interact(FOOD, "Eat");
+                Microbot.log("eated at");
+                sleep(1200);
+                Rs2Inventory.interact(FOOD, "Eat");
+                Microbot.log("eated at");
+                sleep(1200);
+                Rs2Inventory.interact(FOOD, "Eat");
+                Microbot.log("eated at");
+                sleep(1200);
+                Rs2Inventory.interact(FOOD, "Eat");
+                Microbot.log("eated at");
+                sleep(1200);
+            }
+            if(Rs2Inventory.emptySlotCount() < 4) {
+                Rs2Inventory.interact(FOOD, "Eat");
+                Microbot.log("eated at");
+                sleep(1200);
+                Rs2Inventory.interact(FOOD, "Eat");
+                Microbot.log("eated at");
+                sleep(1200);
+            }
+            if(Rs2Inventory.emptySlotCount() < 4) {
+                Rs2Inventory.interact(FOOD, "Eat");
+                Microbot.log("eated at");
+                sleep(1200);
+                Rs2Inventory.interact(FOOD, "Eat");
+                Microbot.log("eated at");
+                sleep(1200);
             }
             if(Rs2GroundItem.lootItemsBasedOnNames(bossLootParams)){
                 Microbot.log("Looting " + lootItem);
@@ -685,6 +881,12 @@ public class MossKillerScript extends Script {
         toggleRunEnergy();
 
         System.out.println("getting here to walk to sewer entrance");
+
+        if (Rs2Prayer.isOutOfPrayer() || Rs2Player.getBoostedSkillLevel(PRAYER) < Rs2Player.getRealSkillLevel(PRAYER)) {
+            Rs2Walker.walkTo(3255, 3483,0);
+            Rs2GameObject.interact(14860, "Pray");
+            sleep(10000);
+        }
 
         if (Rs2Walker.getDistanceBetween(playerLocation, SEWER_ENTRANCE) > 3 && playerLocation.getPlane() == 0) {
             if (Rs2Walker.getDistanceBetween(playerLocation, VARROCK_WEST_BANK) < 10 || Rs2Walker.getDistanceBetween(playerLocation, VARROCK_SQUARE) < 10) { // if near bank
@@ -801,7 +1003,7 @@ public class MossKillerScript extends Script {
             if (keyTotal >= config.keyThreshold()){
                 Microbot.log("keyTotal >= config threshold");
                 bossMode = true;
-                Rs2Bank.withdrawItem(MOSSY_KEY);
+                Rs2Bank.withdrawAllButOne(MOSSY_KEY);
                 // Rs2Bank.withdrawOne(MOSSY_KEY);
                 Microbot.log("Sleeping until mossy key");
                 sleepUntil(() -> Rs2Inventory.contains(MOSSY_KEY));
@@ -809,6 +1011,17 @@ public class MossKillerScript extends Script {
                 Rs2Bank.withdrawOne(BRONZE_AXE);
                 sleepUntil(() -> Rs2Inventory.contains(BRONZE_AXE));
                 sleep(200, 600);
+                if (config.magicBoss()) {
+                    Rs2Bank.withdrawAllButOne(CHAOS_RUNE);
+                    sleepUntil(() -> Rs2Inventory.contains(CHAOS_RUNE));
+                    sleep(1000, 1300);
+                    if (config.magicBoss()) {
+                        if (!Rs2Equipment.isWearing(STAFF_OF_FIRE)) {
+                            Rs2Bank.withdrawAndEquip(STAFF_OF_FIRE);
+                            sleep(1200);
+                        }
+                    }
+                }
                 for (int id : strengthPotionIds) {
                     if (Rs2Bank.hasItem(id)) {
                         Rs2Bank.withdrawOne(id);
@@ -819,12 +1032,23 @@ public class MossKillerScript extends Script {
 
             } else if(bossMode && keyTotal > 0) {
                 Microbot.log("bossMode and keyTotal > 0");
-                Rs2Bank.withdrawOne(MOSSY_KEY);
+                Rs2Bank.withdrawAllButOne(MOSSY_KEY);
                 sleepUntil(() -> Rs2Inventory.contains(MOSSY_KEY));
                 sleep(1000, 1300);
                 Rs2Bank.withdrawOne(BRONZE_AXE);
                 sleepUntil(() -> Rs2Inventory.contains(BRONZE_AXE));
-                sleep(200, 600);
+                sleep(600, 1200);
+                if (config.magicBoss()) {
+                    Rs2Bank.withdrawAllButOne(CHAOS_RUNE);
+                    sleepUntil(() -> Rs2Inventory.contains(CHAOS_RUNE));
+                    sleep(1000, 1300);
+                    if (config.magicBoss()) {
+                        if (!Rs2Equipment.isWearing(STAFF_OF_FIRE)) {
+                            Rs2Bank.withdrawAndEquip(STAFF_OF_FIRE);
+                            sleep(1200);
+                        }
+                    }
+                }
                 for (int id : strengthPotionIds) {
                     if (Rs2Bank.hasItem(id)) {
                         Rs2Bank.withdrawOne(id);

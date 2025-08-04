@@ -301,6 +301,17 @@ public interface MossKillerConfig extends Config {
     }
 
     @ConfigItem(
+            keyName = "magicBoss",
+            name = "Magic Boss",
+            description = "Use Magic at boss (withdraws chaos runes)",
+            position = 8,
+            section = basicGuideSection
+    )
+    default boolean magicBoss() {
+        return false;
+    }
+
+    @ConfigItem(
             keyName = "defenceLevel",
             name = "Stop Defence When",
             description = "Stops the script when this defence level is reached.",
