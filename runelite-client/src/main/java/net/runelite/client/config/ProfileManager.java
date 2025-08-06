@@ -44,12 +44,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
-import lombok.extern.slf4j.Slf4j;
-import net.runelite.client.RuneLite;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
@@ -106,8 +100,8 @@ public class ProfileManager {
 
 				File tempFile = File.createTempFile("runelite_profiles", null, PROFILES_DIR);
 				try (FileOutputStream out = new FileOutputStream(tempFile);
-					FileChannel channel = lockOut.getChannel();
-					OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8))
+                     FileChannel channel = out.getChannel();
+                     OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8))
 				{
 					Profiles profilesData = new Profiles();
 					profilesData.setProfiles(profiles);

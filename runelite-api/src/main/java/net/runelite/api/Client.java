@@ -82,8 +82,6 @@ public interface Client extends OAuthApi, GameEngine
 
 	String getBuildID();
 
-	int getEnvironment();
-
 	/**
 	 * Gets the current modified level of a skill.
 	 *
@@ -899,6 +897,14 @@ public interface Client extends OAuthApi, GameEngine
 	 * @return the widget flags table
 	 */
 	HashTable<WidgetConfigNode> getWidgetFlags();
+
+	/**
+	 * Get the widget config for a given widget
+	 * @param w
+	 * @return
+	 */
+	@Nullable
+	WidgetConfigNode getWidgetConfig(Widget w);
 
 	/**
 	 * Gets the widget node component table.

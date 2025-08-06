@@ -446,6 +446,15 @@ public class PluginManager
 		}
 		catch (Throwable ex)
 		{
+			// stop the plugin and fire the change event to update the plugin list panel
+			try
+			{
+				stopPlugin(plugin);
+			}
+			catch (Throwable ex2)
+			{
+				log.error("unable to stop plugin", ex2);
+			}
 			throw new PluginInstantiationException(ex);
 		}
 

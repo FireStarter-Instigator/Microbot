@@ -396,7 +396,8 @@ public class RuneLiteDebug {
 
         clientUI.show();
 
-        // Start plugins later so we can already login
+        pluginManager.loadCorePlugins();
+
         pluginManager.startPlugins();
 
         if (telemetryClient != null) {

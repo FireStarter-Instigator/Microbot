@@ -185,4 +185,8 @@ public class ButtonComponent implements LayoutableRenderableEntity
         return trueBounds.contains(mousePoint);
     }
 
+    public boolean isHovered() {
+        return isHovered;
+    }
+
 }
